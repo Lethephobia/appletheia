@@ -78,14 +78,9 @@ where
             if !subscription.matches(delivery.message()) {
                 delivery.ack().await?;
             } else {
-                let result = self.runner.project(projector, delivery.message()).await;
-
-                match result {
+                match self.runner.project(projector, delivery.message()).await {
                     Ok(_) => delivery.ack().await?,
-                    Err(error) => {
-                        delivery.nack().await?;
-                        return Err(error.into());
-                    }
+                    Err(_) => delivery.nack().await?,
                 }
             }
         }

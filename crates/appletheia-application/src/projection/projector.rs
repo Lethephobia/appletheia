@@ -653,17 +653,17 @@ mod tests {
 
     struct TestSubscriber {
         events: Vec<EventEnvelope>,
-        acknowledgements: Arc<AtomicUsize>,
+        acknowledgements: Arc<Mutex<Vec<(EventId, bool)>>>,
     }
 
     struct TestConsumer {
         events: std::vec::IntoIter<EventEnvelope>,
-        acknowledgements: Arc<AtomicUsize>,
+        acknowledgements: Arc<Mutex<Vec<(EventId, bool)>>>,
     }
 
     struct TestDelivery {
         event: EventEnvelope,
-        acknowledgements: Arc<AtomicUsize>,
+        acknowledgements: Arc<Mutex<Vec<(EventId, bool)>>>,
     }
 
     impl Subscriber<EventEnvelope> for TestSubscriber {
@@ -707,12 +707,19 @@ mod tests {
         }
 
         async fn ack(&mut self) -> Result<(), DeliveryError> {
-            self.acknowledgements.fetch_add(1, Ordering::SeqCst);
+            self.acknowledgements
+                .lock()
+                .unwrap()
+                .push((self.event.event_id, true));
             Ok(())
         }
 
         async fn nack(&mut self) -> Result<(), DeliveryError> {
-            panic!("successful delivery should not be nacked")
+            self.acknowledgements
+                .lock()
+                .unwrap()
+                .push((self.event.event_id, false));
+            Ok(())
         }
     }
 
@@ -726,12 +733,21 @@ mod tests {
                 store: &store,
                 reject: false,
             };
-            let acknowledgements = Arc::new(AtomicUsize::new(0));
+            let acknowledgements = Arc::new(Mutex::new(Vec::new()));
             let input = event();
             let mut unmatched = event();
             unmatched.event_name = EventNameOwned::from(EventName::new("other"));
+            let mut invalid = event();
+            invalid.payload =
+                SerializedEventPayload::try_from(serde_json::json!({"type": "unknown"})).unwrap();
+            let expected = [
+                (invalid.event_id, false),
+                (input.event_id, true),
+                (input.event_id, true),
+                (unmatched.event_id, true),
+            ];
             let subscriber = TestSubscriber {
-                events: vec![input.clone(), input, unmatched],
+                events: vec![invalid, input.clone(), input, unmatched],
                 acknowledgements: acknowledgements.clone(),
             };
             let factory = Factory::default();
@@ -747,7 +763,7 @@ mod tests {
                 worker.run_forever(&projector).await,
                 Err(ProjectorWorkerError::Consumer(_))
             ));
-            assert_eq!(acknowledgements.load(Ordering::SeqCst), 3);
+            assert_eq!(acknowledgements.lock().unwrap().as_slice(), expected);
             assert_eq!(store.calls.load(Ordering::SeqCst), 1);
             assert_eq!(factory.0.lock().unwrap().writes, 1);
         })
