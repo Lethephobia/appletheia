@@ -1,6 +1,7 @@
 pub mod authorization;
 pub mod command;
 pub mod oidc;
+pub mod projection;
 pub mod read_model;
 pub mod saga;
 
@@ -83,6 +84,11 @@ pub use command::{
 pub use oidc::{
     OidcCompletionPurpose, OidcCompletionRedirectUri, OidcCompletionRedirectUris,
     OidcContinuationPayload, OidcReturnTo, OidcReturnToError,
+};
+pub use projection::{
+    UserIdentityProjectionStore, UserIdentityProjectionStoreError, UserIdentityProjector,
+    UserIdentityProjectorError, UserProjectionStore, UserProjectionStoreError, UserProjector,
+    UserProjectorError,
 };
 pub use read_model::*;
 pub use saga::{

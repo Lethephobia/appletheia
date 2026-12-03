@@ -5,6 +5,7 @@ use super::{UserIdentityReadModelAttributeKey, UserIdentityReadModelRelationship
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UserIdentityReadModelFilter {
     Private,
+    PrivateWithUser,
 }
 
 impl ReadModelFieldFilter for UserIdentityReadModelFilter {
@@ -13,7 +14,7 @@ impl ReadModelFieldFilter for UserIdentityReadModelFilter {
 
     fn attribute_keys(&self) -> &[Self::AttributeKey] {
         match self {
-            Self::Private => &[
+            Self::Private | Self::PrivateWithUser => &[
                 UserIdentityReadModelAttributeKey::Provider,
                 UserIdentityReadModelAttributeKey::Subject,
                 UserIdentityReadModelAttributeKey::Email,
@@ -24,6 +25,7 @@ impl ReadModelFieldFilter for UserIdentityReadModelFilter {
     fn relationship_keys(&self) -> &[Self::RelationshipKey] {
         match self {
             Self::Private => &[],
+            Self::PrivateWithUser => &[UserIdentityReadModelRelationshipKey::User],
         }
     }
 }

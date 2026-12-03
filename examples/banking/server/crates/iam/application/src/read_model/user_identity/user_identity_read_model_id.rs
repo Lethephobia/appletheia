@@ -1,69 +1,78 @@
 use std::fmt::{self, Display};
+use std::sync::OnceLock;
 
-use banking_iam_domain::{UserIdentityProvider, UserIdentitySubject};
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use banking_iam_domain::{UserId, UserIdentityProvider, UserIdentitySubject};
 use serde::Serialize;
+use uuid::Uuid;
 
 use super::UserIdentityReadModelIdError;
 
-#[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize)]
 #[serde(transparent)]
-pub struct UserIdentityReadModelId(String);
+pub struct UserIdentityReadModelId(Uuid);
 
 impl UserIdentityReadModelId {
+    const NAMESPACE_NAME: &str = "user-identity.iam.banking";
+
     pub fn new(
+        user_id: UserId,
         provider: &UserIdentityProvider,
         subject: &UserIdentitySubject,
     ) -> Result<Self, UserIdentityReadModelIdError> {
-        let json = serde_json::to_vec(&[provider.value(), subject.value()])?;
-        Ok(Self(URL_SAFE_NO_PAD.encode(json)))
+        static NAMESPACE: OnceLock<Uuid> = OnceLock::new();
+        let namespace = NAMESPACE
+            .get_or_init(|| Uuid::new_v5(&Uuid::NAMESPACE_DNS, Self::NAMESPACE_NAME.as_bytes()));
+        let name = serde_json::to_vec(&(user_id, provider.value(), subject.value()))?;
+        Ok(Self(Uuid::new_v5(namespace, &name)))
     }
 
-    pub fn value(&self) -> &str {
-        &self.0
+    pub fn value(&self) -> Uuid {
+        self.0
     }
 }
 
 impl Display for UserIdentityReadModelId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
+        self.0.fmt(formatter)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use banking_iam_domain::{UserIdentityProvider, UserIdentitySubject};
-    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+    use appletheia::domain::AggregateId;
+    use banking_iam_domain::{UserId, UserIdentityProvider, UserIdentitySubject};
+    use uuid::uuid;
 
     use super::UserIdentityReadModelId;
 
     #[test]
-    fn id_is_deterministic_and_encodes_the_pair_as_json() {
+    fn uuid_v5_is_stable_and_scoped_to_the_user() {
+        let user_id = UserId::try_from_uuid(uuid!("0191e8b7-d4e8-7654-8abc-def012345678")).unwrap();
         let provider = UserIdentityProvider::try_from("https://issuer.example").unwrap();
         let subject = UserIdentitySubject::try_from("subject/日本語\"").unwrap();
-        let id = UserIdentityReadModelId::new(&provider, &subject).unwrap();
+        let id = UserIdentityReadModelId::new(user_id, &provider, &subject).unwrap();
 
-        assert_eq!(
+        let expected = uuid!("d5dc58a6-0ca8-5695-99a7-100760881fef");
+        assert_eq!(id.value(), expected);
+        assert_eq!(id.to_string(), expected.to_string());
+        assert_eq!(serde_json::to_value(id).unwrap(), expected.to_string());
+        assert_ne!(
             id,
-            UserIdentityReadModelId::new(&provider, &subject).unwrap()
+            UserIdentityReadModelId::new(UserId::new(), &provider, &subject).unwrap()
         );
-        let decoded = URL_SAFE_NO_PAD.decode(id.value()).unwrap();
-        assert_eq!(
-            serde_json::from_slice::<[String; 2]>(&decoded).unwrap(),
-            [provider.value().to_owned(), subject.value().to_owned()]
-        );
-        assert!(!id.value().contains(['=', '+', '/']));
-        assert_eq!(id.to_string(), id.value());
     }
 
     #[test]
     fn separator_characters_do_not_make_distinct_pairs_collide() {
+        let user_id = UserId::new();
         let first = UserIdentityReadModelId::new(
+            user_id,
             &UserIdentityProvider::try_from("a:b").unwrap(),
             &UserIdentitySubject::try_from("c").unwrap(),
         )
         .unwrap();
         let second = UserIdentityReadModelId::new(
+            user_id,
             &UserIdentityProvider::try_from("a").unwrap(),
             &UserIdentitySubject::try_from("b:c").unwrap(),
         )

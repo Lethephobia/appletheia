@@ -1,0 +1,20 @@
+CREATE TABLE users (
+    id UUID PRIMARY KEY,
+    status TEXT NOT NULL,
+    username TEXT,
+    display_name TEXT,
+    bio TEXT,
+    picture JSONB
+);
+
+CREATE INDEX users_status_id_idx ON users (status, id);
+
+CREATE TABLE user_identities (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL,
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    email TEXT
+);
+
+CREATE INDEX user_identities_user_id_idx ON user_identities (user_id);

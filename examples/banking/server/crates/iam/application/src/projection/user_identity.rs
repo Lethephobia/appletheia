@@ -1,0 +1,9 @@
+pub mod user_identity_projection_store;
+pub mod user_identity_projection_store_error;
+pub mod user_identity_projector;
+pub mod user_identity_projector_error;
+
+pub use user_identity_projection_store::UserIdentityProjectionStore;
+pub use user_identity_projection_store_error::UserIdentityProjectionStoreError;
+pub use user_identity_projector::UserIdentityProjector;
+pub use user_identity_projector_error::UserIdentityProjectorError;

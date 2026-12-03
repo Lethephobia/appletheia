@@ -73,14 +73,15 @@ mod tests {
 
         let provider = UserIdentityProvider::try_from("example").unwrap();
         let subject = UserIdentitySubject::try_from("alice").unwrap();
-        let identity_id = UserIdentityReadModelId::new(&provider, &subject).unwrap();
+        let user_id = UserId::new();
+        let identity_id = UserIdentityReadModelId::new(user_id, &provider, &subject).unwrap();
         let user = UserReadModel {
-            id: UserId::new(),
+            id: user_id,
             username: None,
             display_name: None,
             bio: None,
             picture: Some(UserPictureUrl::try_from("https://example.com/alice.png").unwrap()),
-            identities: vec![identity_id.clone()],
+            identities: vec![identity_id],
         };
         let public = ReadModelView {
             read_model: user.clone(),
@@ -94,21 +95,30 @@ mod tests {
         }
         .try_into_resource()
         .unwrap();
-        let identity = ReadModelView {
-            read_model: UserIdentityReadModel {
-                id: identity_id.clone(),
-                provider,
-                subject,
-                email: None,
-            },
+        let identity = UserIdentityReadModel {
+            id: identity_id,
+            user_id,
+            provider,
+            subject,
+            email: None,
+        };
+        let private_identity = ReadModelView {
+            read_model: identity.clone(),
             filter: UserIdentityReadModelFilter::Private,
+        }
+        .try_into_resource()
+        .unwrap();
+        let identity_with_user = ReadModelView {
+            read_model: identity,
+            filter: UserIdentityReadModelFilter::PrivateWithUser,
         }
         .try_into_resource()
         .unwrap();
 
         let public_json = serde_json::to_value(public).unwrap();
         let private_json = serde_json::to_value(private).unwrap();
-        let identity_json = serde_json::to_value(identity).unwrap();
+        let identity_json = serde_json::to_value(private_identity).unwrap();
+        let identity_with_user_json = serde_json::to_value(identity_with_user).unwrap();
         assert!(public_json.get("relationships").is_none());
         assert_eq!(private_json["attributes"], public_json["attributes"]);
         assert_eq!(
@@ -128,6 +138,14 @@ mod tests {
                 "id": identity_id.to_string(),
                 "attributes": {"provider": "example", "subject": "alice", "email": null}
             })
+        );
+        assert_eq!(
+            identity_with_user_json["attributes"],
+            identity_json["attributes"]
+        );
+        assert_eq!(
+            identity_with_user_json["relationships"],
+            json!({"user": {"data": {"type": "user", "id": user_id.to_string()}}})
         );
     }
 
