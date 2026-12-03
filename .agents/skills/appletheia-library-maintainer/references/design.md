@@ -182,18 +182,29 @@ Before renaming a serialized variant, compare old/new JSON and identify affected
 Rename a serialized variant as an internal cleanup without checking wire compatibility
 ```
 
-### PREFER serialize JSON-facing enums as adjacently tagged `snake_case`
+### PREFER snake_case strings for named choices and adjacent tags for variant data
 
-When an enum is serialized to JSON, prefer `#[serde(tag = "type", content = "data", rename_all = "snake_case")]` so the wire shape stays explicit and remains compatible with future tuple variants.
+Choose one JSON representation for the whole enum. Use `#[serde(rename_all = "snake_case")]` when
+each variant is a named choice. Use adjacent `type` and `data` fields when variants carry values
+or the contract already anticipates variant-specific data. A unit variant in that contract
+serializes as an object with just `type`. New choices alone can still be added to a string enum.
+Honor formats prescribed by a protocol, such as JSON:API relationship linkage.
 
 **Good**
 
 ```rust
 #[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CommandTerminalReason {
+    NonRetryable,
+    RetryExhausted, // "retry_exhausted"
+}
+
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
-pub enum ExampleStatus {
-    Active,
-    Removed,
+pub enum FieldPatch<T> {
+    Unchanged, // {"type":"unchanged"}
+    Set(T),    // {"type":"set","data":42} for Set(42)
 }
 ```
 
@@ -201,9 +212,17 @@ pub enum ExampleStatus {
 
 ```rust
 #[derive(Serialize, Deserialize)]
-pub enum ExampleStatus {
-    Active,
-    Removed,
+#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+pub enum CommandTerminalReason {
+    NonRetryable,
+    RetryExhausted, // {"type":"retry_exhausted"} wraps a simple choice.
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldPatch<T> {
+    Unchanged, // "unchanged"
+    Set(T),    // {"set":42} for Set(42)
 }
 ```
 

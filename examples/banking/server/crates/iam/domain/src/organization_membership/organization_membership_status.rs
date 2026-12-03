@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 /// membership aggregate with a new `OrganizationMembershipId` rather than
 /// reviving the deleted one.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum OrganizationMembershipStatus {
     Active,
     Deleted,

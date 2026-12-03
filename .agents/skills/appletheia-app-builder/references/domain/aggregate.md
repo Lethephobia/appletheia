@@ -461,35 +461,41 @@ IdentityEmailSet { index: usize, email: Option<Email> },
 Change one field inside a picture reference -> leave the remaining reference fields inconsistent
 ```
 
-### PREFER adjacent tags for enum value objects serialized as JSON
+### PREFER snake_case strings for domain labels and adjacent tags for variant data
 
-Follow Banking's `#[serde(tag = "type", content = "data", rename_all = "snake_case")]` convention for
-domain enum VOs so discriminants and variant data have an explicit, consistent shape. This is a
-wire-format convention. The `#[saga_step]` macro also uses adjacent tags by default; a deliberately
-customized serialization contract can use different settings.
+Serialize a status or role as a snake_case string when its variants are just labels. When a
+variant carries its own data, use an adjacently tagged object for every variant of that enum.
+Choose that object shape from the start if variant-specific data is already planned, even when
+all current variants are unit variants. This choice affects events and snapshots that embed the VO.
 
 **Good**
 
 ```rust
 #[derive(Serialize, Deserialize)]
-#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum UserStatus {
     Active,
     Inactive,
-    Removed,
+    Deleted,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "type", content = "data", rename_all = "snake_case")]
+pub enum OrganizationInvitationIssuer {
+    User(UserId),
+    System, // {"type":"system"}
 }
 ```
 
 **Bad**
 
 ```rust
-// Introduces a different JSON shape for an equivalent domain status.
 #[derive(Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum UserStatus {
-    Active,
+    Active, // {"type":"active"} adds a wrapper to a status label.
     Inactive,
-    Removed,
+    Deleted,
 }
 ```
 

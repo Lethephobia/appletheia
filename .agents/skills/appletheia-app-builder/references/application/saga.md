@@ -20,10 +20,12 @@ When a handler reads state fields without establishing the state type, annotate 
 | Continuation | `on::<Aggregate>(event_name).caused_by(step).handle(handler)` |
 | Command failure | `on_command_failed::<Command>(step).handle(handler)` |
 
-Define a step enum with `#[saga_step]`; it derives `Copy`, equality, serde, and `SagaStep`, using
-adjacently tagged snake-case JSON (`type` / `data`) by default. Use `#[derive(SagaStep)]` when managing
-the other derives and serialization yourself. Variants may contain `Copy` values; these values take
-part in equality and route matching, so keep changing workflow progress in SagaState.
+Define a step enum with `#[saga_step]`. For steps that simply name dispatch stages, add
+`#[serde(rename_all = "snake_case")]` below `#[saga_step]` to persist names such as `"reserve_funds"`.
+For steps that carry or are designed to carry variant-specific values, the macro defaults to
+adjacent `type` / `data` tags. It derives `Copy`, equality, serde, and `SagaStep`.
+Use `#[derive(SagaStep)]` when managing the other derives and serialization yourself. Step values
+participate in equality and route matching, so keep changing workflow progress in SagaState.
 
 A step identifies a command-dispatch stage, not a persisted current position. One route may append
 multiple commands, all carrying its outgoing step. Failure routes match both the originating step and `Command::NAME`. Their handlers receive
