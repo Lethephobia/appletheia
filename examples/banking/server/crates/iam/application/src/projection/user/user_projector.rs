@@ -1,5 +1,5 @@
 use super::{UserProjectionStore, UserProjectorError};
-use crate::read_model::UserReadModel;
+use crate::read_model::{UserIdentityReadModelId, UserReadModel};
 use appletheia::application::{
     event::{EventEnvelope, EventSelector},
     projection::{Projector, ProjectorName},
@@ -35,6 +35,7 @@ where
     const NAME: ProjectorName = ProjectorName::new("user");
     const EVENT_SELECTORS: &'static [EventSelector] = &[
         EventSelector::new::<User>(UserEventPayload::CREATED),
+        EventSelector::new::<User>(UserEventPayload::IDENTITY_LINKED),
         EventSelector::new::<User>(UserEventPayload::USERNAME_SET),
         EventSelector::new::<User>(UserEventPayload::DISPLAY_NAME_SET),
         EventSelector::new::<User>(UserEventPayload::BIO_SET),
@@ -55,6 +56,14 @@ where
             UserEventPayload::Created => {
                 self.user_projection_store
                     .insert_user(uow, user_id, UserStatus::Active)
+                    .await?;
+            }
+            UserEventPayload::IdentityLinked {
+                provider, subject, ..
+            } => {
+                let identity_id = UserIdentityReadModelId::new(user_id, provider, subject)?;
+                self.user_projection_store
+                    .add_identity(uow, user_id, identity_id)
                     .await?;
             }
             UserEventPayload::UsernameSet { username } => {
@@ -130,6 +139,7 @@ mod tests {
         writes: Vec<(&'static str, serde_json::Value)>,
         statuses: HashMap<UserId, UserStatus>,
         identity_ids: HashMap<UserId, Vec<ReadModelId>>,
+        user_identity_links: HashMap<UserId, Vec<UserIdentityReadModelId>>,
         fail: bool,
     }
 
@@ -159,6 +169,19 @@ mod tests {
             }
             uow.statuses.insert(id, status);
             uow.writes.push(("create", serde_json::json!(id)));
+            Ok(())
+        }
+
+        async fn add_identity(
+            &self,
+            uow: &mut Transaction,
+            user_id: UserId,
+            identity_id: UserIdentityReadModelId,
+        ) -> Result<(), UserProjectionStoreError> {
+            uow.user_identity_links
+                .entry(user_id)
+                .or_default()
+                .push(identity_id);
             Ok(())
         }
 
@@ -279,24 +302,26 @@ mod tests {
         let user_id = UserId::new();
         let provider = UserIdentityProvider::try_from("https://issuer.example").unwrap();
         let subject = UserIdentitySubject::try_from("alice").unwrap();
-        let identity = ReadModelRef::new::<UserIdentityReadModel>(
-            UserIdentityReadModelId::new(user_id, &provider, &subject).unwrap(),
-        );
+        let identity_id = UserIdentityReadModelId::new(user_id, &provider, &subject).unwrap();
+        let identity = ReadModelRef::new::<UserIdentityReadModel>(identity_id);
         let user = ReadModelRef::new::<UserReadModel>(user_id);
-        let changes = projector
-            .project(
-                &mut uow,
-                &envelope(
-                    user_id,
-                    UserEventPayload::IdentityLinked {
-                        provider: provider.clone(),
-                        subject: subject.clone(),
-                        email: None,
-                    },
-                ),
-            )
+        let link = envelope(
+            user_id,
+            UserEventPayload::IdentityLinked {
+                provider: provider.clone(),
+                subject: subject.clone(),
+                email: None,
+            },
+        );
+        let user_projector = UserProjector::new(Store);
+        user_projector
+            .project(&mut uow, &envelope(user_id, UserEventPayload::Created))
             .await
             .unwrap();
+        let user_changes = user_projector.project(&mut uow, &link).await.unwrap();
+        assert_eq!(user_changes, vec![ReadModelChange::from(user.clone())]);
+        assert_eq!(uow.user_identity_links[&user_id], vec![identity_id]);
+        let changes = projector.project(&mut uow, &link).await.unwrap();
         assert_eq!(changes, vec![identity.clone().into(), user.into()]);
         let changes = projector
             .project(
@@ -329,21 +354,23 @@ mod tests {
         let provider = UserIdentityProvider::try_from("example").unwrap();
         let subject = UserIdentitySubject::try_from("alice").unwrap();
         for id in [user_id, other_user_id] {
-            let linked = UserEventPayload::IdentityLinked {
-                provider: provider.clone(),
-                subject: subject.clone(),
-                email: None,
-            };
-            identity_projector
-                .project(&mut uow, &envelope(id, linked))
-                .await
-                .unwrap();
+            let linked = envelope(
+                id,
+                UserEventPayload::IdentityLinked {
+                    provider: provider.clone(),
+                    subject: subject.clone(),
+                    email: None,
+                },
+            );
+            identity_projector.project(&mut uow, &linked).await.unwrap();
             user_projector
                 .project(&mut uow, &envelope(id, UserEventPayload::Created))
                 .await
                 .unwrap();
+            user_projector.project(&mut uow, &linked).await.unwrap();
         }
         let identity_ids = uow.identity_ids.clone();
+        let links = uow.user_identity_links.clone();
         let changes = user_projector
             .project(&mut uow, &envelope(user_id, UserEventPayload::Deleted))
             .await
@@ -351,6 +378,7 @@ mod tests {
         let user = ReadModelRef::new::<UserReadModel>(user_id);
         assert_eq!(changes, vec![ReadModelChange::from(user)]);
         assert_eq!(uow.identity_ids, identity_ids);
+        assert_eq!(uow.user_identity_links, links);
         assert_eq!(uow.statuses[&user_id], UserStatus::Deleted);
         assert_eq!(uow.statuses[&other_user_id], UserStatus::Active);
     }
@@ -365,11 +393,13 @@ mod tests {
                 EventSelector::new::<User>(UserEventPayload::IDENTITY_EMAIL_SET),
             ]
         );
-        assert!(
-            selectors
-                .iter()
-                .all(|selector| !UserProjector::<Store>::EVENT_SELECTORS.contains(selector))
-        );
+        let user_selectors = UserProjector::<Store>::EVENT_SELECTORS;
+        assert!(user_selectors.contains(&EventSelector::new::<User>(
+            UserEventPayload::IDENTITY_LINKED
+        )));
+        assert!(!user_selectors.contains(&EventSelector::new::<User>(
+            UserEventPayload::IDENTITY_EMAIL_SET
+        )));
         assert_ne!(
             UserProjector::<Store>::NAME,
             UserIdentityProjector::<Store>::NAME

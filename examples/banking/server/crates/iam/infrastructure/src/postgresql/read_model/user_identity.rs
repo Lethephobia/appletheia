@@ -1,0 +1,5 @@
+mod pg_user_identity_read_model_reader;
+mod pg_user_identity_row;
+mod pg_user_identity_row_error;
+
+pub use pg_user_identity_read_model_reader::PgUserIdentityReadModelReader;

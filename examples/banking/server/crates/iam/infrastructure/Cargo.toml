@@ -9,4 +9,8 @@ appletheia = { workspace = true, features = ["application", "domain", "infrastru
 banking-iam-application = { workspace = true }
 banking-iam-domain = { workspace = true }
 banking-shared-kernel-domain = { workspace = true }
+serde_json = { workspace = true }
 sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "json"] }
+thiserror = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }

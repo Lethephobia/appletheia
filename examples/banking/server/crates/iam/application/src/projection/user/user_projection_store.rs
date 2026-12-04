@@ -1,4 +1,5 @@
 use super::UserProjectionStoreError;
+use crate::read_model::UserIdentityReadModelId;
 use appletheia::application::unit_of_work::UnitOfWork;
 use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureRef, UserStatus, Username};
 
@@ -11,6 +12,13 @@ pub trait UserProjectionStore: Send + Sync {
         uow: &mut Self::Uow,
         user_id: UserId,
         status: UserStatus,
+    ) -> Result<(), UserProjectionStoreError>;
+
+    async fn add_identity(
+        &self,
+        uow: &mut Self::Uow,
+        user_id: UserId,
+        identity_id: UserIdentityReadModelId,
     ) -> Result<(), UserProjectionStoreError>;
 
     async fn set_status(

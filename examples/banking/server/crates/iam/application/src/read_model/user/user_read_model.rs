@@ -1,5 +1,5 @@
 use appletheia::application::read_model::{ReadModel, ReadModelType};
-use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, Username};
+use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, UserStatus, Username};
 
 use crate::read_model::UserIdentityReadModelId;
 
@@ -11,6 +11,7 @@ use super::{
 #[derive(Clone, Debug)]
 pub struct UserReadModel {
     pub id: UserId,
+    pub status: UserStatus,
     pub username: Option<Username>,
     pub display_name: Option<UserDisplayName>,
     pub bio: Option<UserBio>,
@@ -34,6 +35,7 @@ impl ReadModel for UserReadModel {
 
     fn attribute(&self, key: Self::AttributeKey) -> Self::AttributeValue {
         match key {
+            UserReadModelAttributeKey::Status => UserReadModelAttributeValue::Status(self.status),
             UserReadModelAttributeKey::Username => {
                 UserReadModelAttributeValue::Username(self.username.clone())
             }
@@ -62,7 +64,7 @@ mod tests {
     use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, Username};
     use serde_json::json;
 
-    use super::{UserReadModel, UserReadModelFilter};
+    use super::{UserReadModel, UserReadModelFilter, UserStatus};
 
     #[test]
     fn identities_are_private_and_link_to_the_identity_resource() {
@@ -77,6 +79,7 @@ mod tests {
         let identity_id = UserIdentityReadModelId::new(user_id, &provider, &subject).unwrap();
         let user = UserReadModel {
             id: user_id,
+            status: UserStatus::Active,
             username: None,
             display_name: None,
             bio: None,
@@ -120,7 +123,10 @@ mod tests {
         let identity_json = serde_json::to_value(private_identity).unwrap();
         let identity_with_user_json = serde_json::to_value(identity_with_user).unwrap();
         assert!(public_json.get("relationships").is_none());
-        assert_eq!(private_json["attributes"], public_json["attributes"]);
+        assert!(public_json["attributes"].get("status").is_none());
+        let mut expected_private_attributes = public_json["attributes"].clone();
+        expected_private_attributes["status"] = json!("active");
+        assert_eq!(private_json["attributes"], expected_private_attributes);
         assert_eq!(
             public_json["attributes"]["picture"],
             json!("https://example.com/alice.png")
@@ -150,10 +156,11 @@ mod tests {
     }
 
     #[test]
-    fn private_resource_with_no_identities_has_empty_to_many_linkage() {
+    fn inactive_private_resource_includes_status_and_empty_identity_linkage() {
         let resource = ReadModelView {
             read_model: UserReadModel {
                 id: UserId::new(),
+                status: UserStatus::Inactive,
                 username: None,
                 display_name: None,
                 bio: None,
@@ -165,8 +172,10 @@ mod tests {
         .try_into_resource()
         .unwrap();
 
+        let resource_json = serde_json::to_value(resource).unwrap();
+        assert_eq!(resource_json["attributes"]["status"], json!("inactive"));
         assert_eq!(
-            serde_json::to_value(resource).unwrap()["relationships"],
+            resource_json["relationships"],
             json!({"identities": {"data": []}})
         );
     }
@@ -177,6 +186,7 @@ mod tests {
         let view = ReadModelView {
             read_model: UserReadModel {
                 id,
+                status: UserStatus::Active,
                 username: Some(Username::new("alice".to_owned()).unwrap()),
                 display_name: Some(UserDisplayName::new("Alice".to_owned()).unwrap()),
                 bio: Some(UserBio::new("Hello".to_owned()).unwrap()),
@@ -209,6 +219,7 @@ mod tests {
         let view = ReadModelView {
             read_model: UserReadModel {
                 id,
+                status: UserStatus::Active,
                 username: None,
                 display_name: None,
                 bio: None,

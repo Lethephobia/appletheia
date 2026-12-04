@@ -3,7 +3,7 @@ use std::sync::OnceLock;
 
 use banking_iam_domain::{UserId, UserIdentityProvider, UserIdentitySubject};
 use serde::Serialize;
-use uuid::Uuid;
+use uuid::{Uuid, Variant, Version};
 
 use super::UserIdentityReadModelIdError;
 
@@ -31,6 +31,17 @@ impl UserIdentityReadModelId {
     }
 }
 
+impl TryFrom<Uuid> for UserIdentityReadModelId {
+    type Error = UserIdentityReadModelIdError;
+
+    fn try_from(value: Uuid) -> Result<Self, Self::Error> {
+        if value.get_version() != Some(Version::Sha1) || value.get_variant() != Variant::RFC4122 {
+            return Err(UserIdentityReadModelIdError::InvalidVersion);
+        }
+        Ok(Self(value))
+    }
+}
+
 impl Display for UserIdentityReadModelId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(formatter)
@@ -54,6 +65,8 @@ mod tests {
 
         let expected = uuid!("d5dc58a6-0ca8-5695-99a7-100760881fef");
         assert_eq!(id.value(), expected);
+        assert_eq!(UserIdentityReadModelId::try_from(expected).unwrap(), id);
+        assert!(UserIdentityReadModelId::try_from(user_id.value()).is_err());
         assert_eq!(id.to_string(), expected.to_string());
         assert_eq!(serde_json::to_value(id).unwrap(), expected.to_string());
         assert_ne!(

@@ -4,6 +4,8 @@ pub mod user_identity_read_model_attribute_value;
 pub mod user_identity_read_model_filter;
 pub mod user_identity_read_model_id;
 pub mod user_identity_read_model_id_error;
+pub mod user_identity_read_model_reader;
+pub mod user_identity_read_model_reader_error;
 pub mod user_identity_read_model_relationship;
 pub mod user_identity_read_model_relationship_key;
 
@@ -13,5 +15,7 @@ pub use user_identity_read_model_attribute_value::UserIdentityReadModelAttribute
 pub use user_identity_read_model_filter::UserIdentityReadModelFilter;
 pub use user_identity_read_model_id::UserIdentityReadModelId;
 pub use user_identity_read_model_id_error::UserIdentityReadModelIdError;
+pub use user_identity_read_model_reader::UserIdentityReadModelReader;
+pub use user_identity_read_model_reader_error::UserIdentityReadModelReaderError;
 pub use user_identity_read_model_relationship::UserIdentityReadModelRelationship;
 pub use user_identity_read_model_relationship_key::UserIdentityReadModelRelationshipKey;

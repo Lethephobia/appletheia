@@ -2,6 +2,7 @@ pub mod authorization;
 pub mod command;
 pub mod oidc;
 pub mod projection;
+pub mod query;
 pub mod read_model;
 pub mod saga;
 
@@ -89,6 +90,10 @@ pub use projection::{
     UserIdentityProjectionStore, UserIdentityProjectionStoreError, UserIdentityProjector,
     UserIdentityProjectorError, UserProjectionStore, UserProjectionStoreError, UserProjector,
     UserProjectorError,
+};
+pub use query::{
+    UserPrivateQuery, UserPrivateQueryHandler, UserPrivateQueryHandlerError, UserPublicQuery,
+    UserPublicQueryHandler, UserPublicQueryHandlerError,
 };
 pub use read_model::*;
 pub use saga::{

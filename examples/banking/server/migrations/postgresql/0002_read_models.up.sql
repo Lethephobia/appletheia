@@ -4,7 +4,8 @@ CREATE TABLE users (
     username TEXT,
     display_name TEXT,
     bio TEXT,
-    picture JSONB
+    picture JSONB,
+    identity_ids UUID[] NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX users_status_id_idx ON users (status, id);

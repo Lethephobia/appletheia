@@ -1,5 +1,7 @@
 use appletheia::{domain::AggregateId, infrastructure::postgresql::PgUnitOfWork};
-use banking_iam_application::{UserProjectionStore, UserProjectionStoreError};
+use banking_iam_application::{
+    UserIdentityReadModelId, UserProjectionStore, UserProjectionStoreError,
+};
 use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureRef, UserStatus, Username};
 
 pub struct PgUserProjectionStore;
@@ -29,6 +31,28 @@ impl UserProjectionStore for PgUserProjectionStore {
             .execute(&mut **uow.transaction_mut())
             .await
             .map_err(|source| UserProjectionStoreError::Persistence(Box::new(source)))?;
+        Ok(())
+    }
+
+    async fn add_identity(
+        &self,
+        uow: &mut Self::Uow,
+        user_id: UserId,
+        identity_id: UserIdentityReadModelId,
+    ) -> Result<(), UserProjectionStoreError> {
+        let result = sqlx::query(
+            "UPDATE users
+             SET identity_ids = array_append(identity_ids, $2)
+             WHERE id = $1",
+        )
+        .bind(user_id.value())
+        .bind(identity_id.value())
+        .execute(&mut **uow.transaction_mut())
+        .await
+        .map_err(|source| UserProjectionStoreError::Persistence(Box::new(source)))?;
+        if result.rows_affected() == 0 {
+            return Err(UserProjectionStoreError::NotFound);
+        }
         Ok(())
     }
 
