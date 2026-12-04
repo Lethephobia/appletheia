@@ -44,7 +44,7 @@ where
     ) -> Result<Self::Output, Self::Error> {
         let user = self
             .user_read_model_reader
-            .find_excluding_deleted(uow, query.user_id)
+            .find_excluding_deleted(uow, query.lookup_key)
             .await?
             .ok_or(UserPublicQueryHandlerError::NotFound)?;
 

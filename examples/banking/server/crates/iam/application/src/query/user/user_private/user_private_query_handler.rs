@@ -9,8 +9,8 @@ use banking_iam_domain::User;
 use super::{UserPrivateQuery, UserPrivateQueryHandlerError};
 use crate::authorization::UserOwnerRelation;
 use crate::read_model::{
-    UserIdentityReadModelFilter, UserIdentityReadModelReader, UserReadModel, UserReadModelFilter,
-    UserReadModelIncluded, UserReadModelReader,
+    UserIdentityReadModelFilter, UserIdentityReadModelReader, UserLookupKey, UserReadModel,
+    UserReadModelFilter, UserReadModelIncluded, UserReadModelReader,
 };
 
 pub struct UserPrivateQueryHandler<R, I>
@@ -64,7 +64,7 @@ where
     ) -> Result<Self::Output, Self::Error> {
         let user = self
             .user_read_model_reader
-            .find_excluding_deleted(uow, query.user_id)
+            .find_excluding_deleted(uow, UserLookupKey::Id(query.user_id))
             .await?
             .ok_or(UserPrivateQueryHandlerError::NotFound)?;
 

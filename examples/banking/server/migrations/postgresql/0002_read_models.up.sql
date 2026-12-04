@@ -9,6 +9,7 @@ CREATE TABLE users (
 );
 
 CREATE INDEX users_status_id_idx ON users (status, id);
+CREATE INDEX users_username_idx ON users (username) WHERE status <> 'deleted';
 
 CREATE TABLE user_identities (
     id UUID PRIMARY KEY,

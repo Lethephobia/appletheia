@@ -1,3 +1,4 @@
+pub mod user_lookup_key;
 pub mod user_read_model;
 pub mod user_read_model_attribute_key;
 pub mod user_read_model_attribute_value;
@@ -8,6 +9,7 @@ pub mod user_read_model_reader_error;
 pub mod user_read_model_relationship;
 pub mod user_read_model_relationship_key;
 
+pub use user_lookup_key::UserLookupKey;
 pub use user_read_model::UserReadModel;
 pub use user_read_model_attribute_key::UserReadModelAttributeKey;
 pub use user_read_model_attribute_value::UserReadModelAttributeValue;

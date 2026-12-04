@@ -3,6 +3,9 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum UserReadModelReaderError {
+    #[error("multiple projected users have the same username")]
+    AmbiguousUsername,
+
     #[error("user read failed")]
     Persistence(#[source] Box<dyn std::error::Error + Send + Sync>),
 
@@ -12,6 +15,6 @@ pub enum UserReadModelReaderError {
 
 impl Retryability for UserReadModelReaderError {
     fn is_retryable(&self) -> bool {
-        matches!(self, Self::Persistence(_))
+        matches!(self, Self::AmbiguousUsername | Self::Persistence(_))
     }
 }
