@@ -1,6 +1,7 @@
 use appletheia::{
     application::read_model::{
-        ReadModelWindow, ReadModelWindowRequest, ReadModelWindowSize, ReadModelWindowSortDirection,
+        ReadModelWindow, ReadModelWindowCursor, ReadModelWindowRequest, ReadModelWindowSize,
+        ReadModelWindowSort, ReadModelWindowSortDirection,
     },
     domain::AggregateId,
     infrastructure::postgresql::PgUnitOfWork,
@@ -23,38 +24,74 @@ impl PgUserReadModelReader {
         Self { picture_base_url }
     }
 
+    fn order_by(key: UserListSortKey, direction: ReadModelWindowSortDirection) -> &'static str {
+        match (key, direction) {
+            (UserListSortKey::Id, ReadModelWindowSortDirection::Asc) => " ORDER BY id ASC",
+            (UserListSortKey::Id, ReadModelWindowSortDirection::Desc) => " ORDER BY id DESC",
+            (UserListSortKey::CreatedAt, ReadModelWindowSortDirection::Asc) => {
+                " ORDER BY created_at ASC, id ASC"
+            }
+            (UserListSortKey::CreatedAt, ReadModelWindowSortDirection::Desc) => {
+                " ORDER BY created_at DESC, id DESC"
+            }
+        }
+    }
+
+    fn push_cursor_condition(
+        query: &mut QueryBuilder<Postgres>,
+        cursor: UserListCursor,
+        operator: &'static str,
+    ) {
+        match cursor {
+            UserListCursor::Id { user_id, .. } => {
+                query.push("id").push(operator).push_bind(user_id.value());
+            }
+            UserListCursor::CreatedAt {
+                created_at,
+                user_id,
+                ..
+            } => {
+                query
+                    .push("(created_at, id)")
+                    .push(operator)
+                    .push("(")
+                    .push_bind(created_at.value())
+                    .push(", ")
+                    .push_bind(user_id.value())
+                    .push(")");
+            }
+        }
+    }
+
     async fn initial_page(
         &self,
         uow: &mut PgUnitOfWork,
         mut query: QueryBuilder<Postgres>,
-        direction: Option<ReadModelWindowSortDirection>,
+        sort: Option<ReadModelWindowSort<UserListSortKey>>,
         limit: ReadModelWindowSize,
     ) -> Result<
         (
             Vec<PgUserRow>,
-            Option<ReadModelWindowSortDirection>,
+            Option<ReadModelWindowSort<UserListSortKey>>,
             bool,
             bool,
         ),
         UserReadModelReaderError,
     > {
         query.push("SELECT * FROM visible_users");
-        if let Some(direction) = direction {
-            query.push(match direction {
-                ReadModelWindowSortDirection::Asc => " ORDER BY id ASC",
-                ReadModelWindowSortDirection::Desc => " ORDER BY id DESC",
-            });
+        if let Some(order) = sort {
+            query.push(Self::order_by(order.key, order.direction));
         }
         let mut rows = query
             .push(" LIMIT ")
-            .push_bind(i64::from(limit.value()) + i64::from(direction.is_some()))
+            .push_bind(i64::from(limit.value()) + i64::from(sort.is_some()))
             .build_query_as::<PgUserRow>()
             .fetch_all(&mut **uow.transaction_mut())
             .await
             .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
         let has_after = rows.len() > limit.value() as usize;
         rows.truncate(limit.value() as usize);
-        Ok((rows, direction, false, has_after))
+        Ok((rows, sort, false, has_after))
     }
 
     async fn cursor_page(
@@ -67,14 +104,14 @@ impl PgUserReadModelReader {
     ) -> Result<
         (
             Vec<PgUserRow>,
-            Option<ReadModelWindowSortDirection>,
+            Option<ReadModelWindowSort<UserListSortKey>>,
             bool,
             bool,
         ),
         UserReadModelReaderError,
     > {
-        let UserListCursor::Id { user_id, direction } = cursor;
-        let (lower_limit, upper_limit) = match direction {
+        let sort = cursor.sort();
+        let (lower_limit, upper_limit) = match sort.direction {
             ReadModelWindowSortDirection::Asc => (before_limit, after_limit),
             ReadModelWindowSortDirection::Desc => (after_limit, before_limit),
         };
@@ -86,27 +123,29 @@ impl PgUserReadModelReader {
         };
         // Around needs room for both the anchor and a lookahead in the upper range.
         let is_around = lower_limit.is_some() && upper_limit.is_some();
-        let mut rows = query
-            .push("(SELECT * FROM visible_users WHERE id")
-            .push(lower_operator)
-            .push_bind(user_id.value())
-            .push(" ORDER BY id DESC LIMIT ")
+        query.push("(SELECT * FROM visible_users WHERE ");
+        Self::push_cursor_condition(&mut query, cursor, lower_operator);
+        query
+            .push(Self::order_by(sort.key, ReadModelWindowSortDirection::Desc))
+            .push(" LIMIT ")
             .push_bind(lower_limit.map_or(0, |limit| i64::from(limit.value())) + 1)
-            .push(") UNION ALL (SELECT * FROM visible_users WHERE id")
-            .push(upper_operator)
-            .push_bind(user_id.value())
-            .push(" ORDER BY id ASC LIMIT ")
+            .push(") UNION ALL (SELECT * FROM visible_users WHERE ");
+        Self::push_cursor_condition(&mut query, cursor, upper_operator);
+        let mut rows = query
+            .push(Self::order_by(sort.key, ReadModelWindowSortDirection::Asc))
+            .push(" LIMIT ")
             .push_bind(
                 upper_limit.map_or(0, |limit| i64::from(limit.value())) + 1 + i64::from(is_around),
             )
-            .push(") ORDER BY id ASC")
+            .push(")")
+            .push(Self::order_by(sort.key, ReadModelWindowSortDirection::Asc))
             .build_query_as::<PgUserRow>()
             .fetch_all(&mut **uow.transaction_mut())
             .await
             .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
 
-        let lower_end = rows.partition_point(|row| row.id < user_id);
-        let upper_start = rows.partition_point(|row| row.id <= user_id);
+        let lower_end = rows.partition_point(|row| row.cmp_cursor(cursor).is_lt());
+        let upper_start = rows.partition_point(|row| row.cmp_cursor(cursor).is_le());
         // Before and After exclude the anchor; Around includes it if it still exists.
         let start = match lower_limit {
             Some(limit) => lower_end.saturating_sub(limit.value() as usize),
@@ -122,14 +161,14 @@ impl PgUserReadModelReader {
         let has_upper = end < rows.len();
         rows.truncate(end);
         rows.drain(..start);
-        let (has_before, has_after) = match direction {
+        let (has_before, has_after) = match sort.direction {
             ReadModelWindowSortDirection::Asc => (has_lower, has_upper),
             ReadModelWindowSortDirection::Desc => {
                 rows.reverse();
                 (has_upper, has_lower)
             }
         };
-        Ok((rows, Some(direction), has_before, has_after))
+        Ok((rows, Some(sort), has_before, has_after))
     }
 }
 
@@ -187,16 +226,13 @@ impl UserReadModelReader for PgUserReadModelReader {
                 .push(")");
         }
         query.push(") ");
-        let (rows, direction, has_before, has_after) = match window {
+        let (rows, sort, has_before, has_after) = match window {
             ReadModelWindowRequest::Unordered { limit } => {
                 self.initial_page(uow, query, None, limit).await
             }
-            ReadModelWindowRequest::Ordered { sort, limit } => match sort.key {
-                UserListSortKey::Id => {
-                    self.initial_page(uow, query, Some(sort.direction), limit)
-                        .await
-                }
-            },
+            ReadModelWindowRequest::Ordered { sort, limit } => {
+                self.initial_page(uow, query, Some(sort), limit).await
+            }
             ReadModelWindowRequest::Before { cursor, limit } => {
                 self.cursor_page(uow, query, cursor, Some(limit), None)
                     .await
@@ -214,17 +250,11 @@ impl UserReadModelReader for PgUserReadModelReader {
                     .await
             }
         }?;
-        let window = direction.map(|direction| {
-            let cursor = |row: &PgUserRow| UserListCursor::Id {
-                user_id: row.id,
-                direction,
-            };
-            ReadModelWindow {
-                start_cursor: rows.first().map(cursor),
-                end_cursor: rows.last().map(cursor),
-                has_before,
-                has_after,
-            }
+        let window = sort.map(|order| ReadModelWindow {
+            start_cursor: rows.first().map(|row| row.cursor(order)),
+            end_cursor: rows.last().map(|row| row.cursor(order)),
+            has_before,
+            has_after,
         });
         let users = rows
             .into_iter()
@@ -311,6 +341,17 @@ mod tests {
         let one = ReadModelWindowSize::new(1).unwrap();
         let [a, b, c, d, e] =
             [1, 2, 3, 4, 5].map(|n| UserId::try_from_uuid(Uuid::from_u128(n)).unwrap());
+        // b, c and d share a timestamp across the page boundary. The other IDs are out of time order.
+        let created_at = |id| {
+            let micros = if id == e {
+                1
+            } else if id == a {
+                3
+            } else {
+                2
+            };
+            DateTime::from_timestamp_micros(micros).unwrap()
+        };
         for (id, status) in [
             (a, "active"),
             (b, "inactive"),
@@ -321,7 +362,7 @@ mod tests {
             sqlx::query("INSERT INTO users (id, status, created_at) VALUES ($1, $2, $3)")
                 .bind(id.value())
                 .bind(status)
-                .bind(DateTime::UNIX_EPOCH)
+                .bind(created_at(id))
                 .execute(&mut **uow.transaction_mut())
                 .await
                 .unwrap();
@@ -334,15 +375,21 @@ mod tests {
                     .await
                     .unwrap();
             }
-            for direction in [
-                ReadModelWindowSortDirection::Asc,
-                ReadModelWindowSortDirection::Desc,
+            use ReadModelWindowSortDirection::{Asc, Desc};
+            for (key, direction, [first, second, middle, fourth, last]) in [
+                (UserListSortKey::Id, Asc, [a, b, c, d, e]),
+                (UserListSortKey::Id, Desc, [e, d, c, b, a]),
+                (UserListSortKey::CreatedAt, Asc, [e, b, c, d, a]),
+                (UserListSortKey::CreatedAt, Desc, [a, d, c, b, e]),
             ] {
-                let [first, second, middle, fourth, last] = match direction {
-                    ReadModelWindowSortDirection::Asc => [a, b, c, d, e],
-                    ReadModelWindowSortDirection::Desc => [e, d, c, b, a],
+                let cursor = |user_id| match key {
+                    UserListSortKey::Id => UserListCursor::Id { user_id, direction },
+                    UserListSortKey::CreatedAt => UserListCursor::CreatedAt {
+                        created_at: created_at(user_id).into(),
+                        user_id,
+                        direction,
+                    },
                 };
-                let cursor = |user_id| UserListCursor::Id { user_id, direction };
                 let around = if anchor_deleted {
                     vec![second, fourth, last]
                 } else {
@@ -615,6 +662,36 @@ mod tests {
                     has_after,
                 })
             );
+        }
+
+        // All three matches have the same created_at. Follow each returned cursor to the next page.
+        let mut request = ReadModelWindowRequest::Ordered {
+            sort: ReadModelWindowSort {
+                key: UserListSortKey::CreatedAt,
+                direction: ReadModelWindowSortDirection::Asc,
+            },
+            limit: one,
+        };
+        for n in [2, 4, 6] {
+            let document = handler
+                .handle(
+                    &mut uow,
+                    &context,
+                    UserPublicListQuery {
+                        criteria: criteria.clone(),
+                        window: request,
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(document.data.len(), 1);
+            assert_eq!(document.data[0].read_model.id, id(n));
+            let bounds = document.meta.unwrap().window.unwrap();
+            assert_eq!((bounds.has_before, bounds.has_after), (n != 2, n != 6));
+            request = ReadModelWindowRequest::After {
+                cursor: bounds.end_cursor.unwrap(),
+                limit: one,
+            };
         }
     }
 }

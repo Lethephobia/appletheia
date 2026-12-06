@@ -1,6 +1,7 @@
 use appletheia::application::read_model::{
     ReadModelWindowCursor, ReadModelWindowSort, ReadModelWindowSortDirection,
 };
+use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::UserId;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +11,11 @@ use super::UserListSortKey;
 #[serde(tag = "type", content = "data", rename_all = "snake_case")]
 pub enum UserListCursor {
     Id {
+        user_id: UserId,
+        direction: ReadModelWindowSortDirection,
+    },
+    CreatedAt {
+        created_at: EventOccurredAt,
         user_id: UserId,
         direction: ReadModelWindowSortDirection,
     },
@@ -24,12 +30,17 @@ impl ReadModelWindowCursor for UserListCursor {
                 key: UserListSortKey::Id,
                 direction: *direction,
             },
+            Self::CreatedAt { direction, .. } => ReadModelWindowSort {
+                key: UserListSortKey::CreatedAt,
+                direction: *direction,
+            },
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use chrono::DateTime;
     use serde_json::json;
 
     use super::*;
@@ -51,6 +62,34 @@ mod tests {
             decoded.sort(),
             ReadModelWindowSort {
                 key: UserListSortKey::Id,
+                direction
+            }
+        );
+    }
+
+    #[test]
+    fn created_at_cursor_preserves_its_timestamp_and_id_when_encoded() {
+        let user_id = UserId::new();
+        let created_at = DateTime::from_timestamp(0, 123_456_000).unwrap().into();
+        let direction = ReadModelWindowSortDirection::Asc;
+        let cursor = UserListCursor::CreatedAt {
+            created_at,
+            user_id,
+            direction,
+        };
+        let encoded = cursor.try_into_resource_window_cursor().unwrap();
+        assert_eq!(
+            encoded.clone().try_into_json().unwrap(),
+            json!({"type": "created_at", "data": {
+                "created_at": "1970-01-01T00:00:00.123456Z", "user_id": user_id, "direction": "asc"
+            }})
+        );
+        let decoded = UserListCursor::try_from_resource_window_cursor(encoded).unwrap();
+        assert_eq!(decoded, cursor);
+        assert_eq!(
+            decoded.sort(),
+            ReadModelWindowSort {
+                key: UserListSortKey::CreatedAt,
                 direction
             }
         );
