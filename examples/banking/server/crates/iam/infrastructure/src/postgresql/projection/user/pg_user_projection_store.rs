@@ -1,4 +1,7 @@
-use appletheia::{domain::AggregateId, infrastructure::postgresql::PgUnitOfWork};
+use appletheia::{
+    domain::{AggregateId, EventOccurredAt},
+    infrastructure::postgresql::PgUnitOfWork,
+};
 use banking_iam_application::{
     UserIdentityReadModelId, UserProjectionStore, UserProjectionStoreError,
 };
@@ -24,10 +27,12 @@ impl UserProjectionStore for PgUserProjectionStore {
         uow: &mut Self::Uow,
         user_id: UserId,
         status: UserStatus,
+        created_at: EventOccurredAt,
     ) -> Result<(), UserProjectionStoreError> {
-        sqlx::query("INSERT INTO users (id, status) VALUES ($1, $2)")
+        sqlx::query("INSERT INTO users (id, status, created_at) VALUES ($1, $2, $3)")
             .bind(user_id.value())
             .bind(Self::status_value(status))
+            .bind(created_at.value())
             .execute(&mut **uow.transaction_mut())
             .await
             .map_err(|source| UserProjectionStoreError::Persistence(Box::new(source)))?;

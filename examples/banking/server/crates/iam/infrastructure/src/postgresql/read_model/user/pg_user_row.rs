@@ -2,6 +2,7 @@ use banking_iam_application::{UserIdentityReadModelId, UserReadModel};
 use banking_iam_domain::{
     UserBio, UserDisplayName, UserId, UserPictureRef, UserPictureUrl, UserStatus, Username,
 };
+use chrono::{DateTime, Utc};
 use serde_json::Value;
 use sqlx::FromRow;
 use url::Url;
@@ -14,6 +15,7 @@ pub(super) struct PgUserRow {
     #[sqlx(try_from = "Uuid")]
     pub(super) id: UserId,
     status: String,
+    created_at: DateTime<Utc>,
     username: Option<String>,
     display_name: Option<String>,
     bio: Option<String>,
@@ -51,6 +53,7 @@ impl PgUserRow {
         Ok(UserReadModel {
             id: self.id,
             status,
+            created_at: self.created_at.into(),
             username: self.username.map(Username::try_from).transpose()?,
             display_name: self
                 .display_name

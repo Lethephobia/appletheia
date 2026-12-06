@@ -55,7 +55,7 @@ where
         match event.payload() {
             UserEventPayload::Created => {
                 self.user_projection_store
-                    .insert_user(uow, user_id, UserStatus::Active)
+                    .insert_user(uow, user_id, UserStatus::Active, event.occurred_at())
                     .await?;
             }
             UserEventPayload::IdentityLinked {
@@ -163,12 +163,14 @@ mod tests {
             uow: &mut Transaction,
             id: UserId,
             status: UserStatus,
+            created_at: EventOccurredAt,
         ) -> Result<(), UserProjectionStoreError> {
             if uow.fail {
                 return Err(UserProjectionStoreError::NotFound);
             }
             uow.statuses.insert(id, status);
-            uow.writes.push(("create", serde_json::json!(id)));
+            uow.writes
+                .push(("create", serde_json::json!((id, created_at))));
             Ok(())
         }
 
@@ -293,6 +295,22 @@ mod tests {
             causation_id: CausationId::from(message_id),
             context: RequestContext::new(correlation_id, message_id, Principal::System).unwrap(),
         }
+    }
+
+    #[tokio::test]
+    async fn created_projects_the_original_occurrence_time() {
+        let user_id = UserId::new();
+        let mut created = envelope(user_id, UserEventPayload::Created);
+        created.occurred_at = chrono::DateTime::UNIX_EPOCH.into();
+        let mut uow = Transaction::default();
+        UserProjector::new(Store)
+            .project(&mut uow, &created)
+            .await
+            .unwrap();
+        assert_eq!(
+            uow.writes,
+            [("create", serde_json::json!((user_id, created.occurred_at)))]
+        );
     }
 
     #[tokio::test]

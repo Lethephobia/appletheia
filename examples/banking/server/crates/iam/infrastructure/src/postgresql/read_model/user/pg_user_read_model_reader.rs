@@ -142,7 +142,7 @@ impl UserReadModelReader for PgUserReadModelReader {
         lookup_key: UserLookupKey,
     ) -> Result<Option<UserReadModel>, UserReadModelReaderError> {
         let mut query = QueryBuilder::<Postgres>::new(
-            "SELECT id, status, username, display_name, bio, picture, identity_ids
+            "SELECT id, status, created_at, username, display_name, bio, picture, identity_ids
              FROM users
              WHERE status <> 'deleted'",
         );
@@ -175,7 +175,7 @@ impl UserReadModelReader for PgUserReadModelReader {
     ) -> Result<UserReadModelPage, UserReadModelReaderError> {
         let mut query = QueryBuilder::<Postgres>::new(
             "WITH visible_users AS NOT MATERIALIZED (
-                 SELECT id, status, username, display_name, bio, picture, identity_ids
+                 SELECT id, status, created_at, username, display_name, bio, picture, identity_ids
                  FROM users
                  WHERE status <> 'deleted'",
         );
@@ -237,21 +237,62 @@ impl UserReadModelReader for PgUserReadModelReader {
 
 #[cfg(test)]
 mod tests {
+    use crate::PgUserProjectionStore;
     use appletheia::application::{
         query::QueryHandler,
         read_model::{ReadModelDocument, ReadModelWindowCursor},
         request_context::{MessageId, Principal, RequestContext},
         unit_of_work::UnitOfWorkFactory,
     };
+    use appletheia::domain::EventOccurredAt;
     use appletheia::infrastructure::postgresql::PgUnitOfWorkFactory;
     use banking_iam_application::{
-        UserPublicListQuery, UserPublicListQueryHandler, UserReadModelFilter,
+        UserProjectionStore, UserPublicListQuery, UserPublicListQueryHandler, UserReadModelFilter,
     };
-    use banking_iam_domain::{UserId, Username};
+    use banking_iam_domain::{UserId, UserStatus, Username};
+    use chrono::DateTime;
     use sqlx::PgPool;
     use uuid::Uuid;
 
     use super::*;
+
+    #[sqlx::test(migrations = "../../../migrations/postgresql")]
+    #[ignore = "requires Banking PostgreSQL with pg_bigm"]
+    async fn lookup_and_list_preserve_creation_time_after_profile_changes(pool: PgPool) {
+        let mut uow = PgUnitOfWorkFactory::new(pool).begin().await.unwrap();
+        let reader = PgUserReadModelReader::new(Url::parse("https://example.com/").unwrap());
+        let id = UserId::new();
+        let created_at =
+            EventOccurredAt::from(DateTime::from_timestamp(946_684_800, 123_456_000).unwrap());
+        PgUserProjectionStore
+            .insert_user(&mut uow, id, UserStatus::Active, created_at)
+            .await
+            .unwrap();
+        let username = Username::try_from("alice").unwrap();
+        PgUserProjectionStore
+            .set_username(&mut uow, id, &username)
+            .await
+            .unwrap();
+
+        let user = reader
+            .find_excluding_deleted(&mut uow, UserLookupKey::Username(username))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(user.created_at, created_at);
+        let page = reader
+            .list_excluding_deleted(
+                &mut uow,
+                UserListCriteria::default(),
+                ReadModelWindowRequest::Unordered {
+                    limit: ReadModelWindowSize::new(1).unwrap(),
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.users.len(), 1);
+        assert_eq!(page.users[0].created_at, created_at);
+    }
 
     #[sqlx::test(migrations = "../../../migrations/postgresql")]
     #[ignore = "requires Banking PostgreSQL with pg_bigm"]
@@ -277,9 +318,10 @@ mod tests {
             (d, "active"),
             (e, "active"),
         ] {
-            sqlx::query("INSERT INTO users (id, status) VALUES ($1, $2)")
+            sqlx::query("INSERT INTO users (id, status, created_at) VALUES ($1, $2, $3)")
                 .bind(id.value())
                 .bind(status)
+                .bind(DateTime::UNIX_EPOCH)
                 .execute(&mut **uow.transaction_mut())
                 .await
                 .unwrap();
@@ -446,13 +488,16 @@ mod tests {
             (6, "active", Some("carol")),
             (7, "active", Some("al")),
         ] {
-            sqlx::query("INSERT INTO users (id, status, username) VALUES ($1, $2, $3)")
-                .bind(id(n).value())
-                .bind(status)
-                .bind(username)
-                .execute(&mut **uow.transaction_mut())
-                .await
-                .unwrap();
+            sqlx::query(
+                "INSERT INTO users (id, status, username, created_at) VALUES ($1, $2, $3, $4)",
+            )
+            .bind(id(n).value())
+            .bind(status)
+            .bind(username)
+            .bind(DateTime::UNIX_EPOCH)
+            .execute(&mut **uow.transaction_mut())
+            .await
+            .unwrap();
         }
 
         let criteria = UserListCriteria {

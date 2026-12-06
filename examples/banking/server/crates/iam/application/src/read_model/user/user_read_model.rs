@@ -1,4 +1,5 @@
 use appletheia::application::read_model::{ReadModel, ReadModelType};
+use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, UserStatus, Username};
 
 use crate::read_model::UserIdentityReadModelId;
@@ -12,6 +13,7 @@ use super::{
 pub struct UserReadModel {
     pub id: UserId,
     pub status: UserStatus,
+    pub created_at: EventOccurredAt,
     pub username: Option<Username>,
     pub display_name: Option<UserDisplayName>,
     pub bio: Option<UserBio>,
@@ -36,6 +38,9 @@ impl ReadModel for UserReadModel {
     fn attribute(&self, key: Self::AttributeKey) -> Self::AttributeValue {
         match key {
             UserReadModelAttributeKey::Status => UserReadModelAttributeValue::Status(self.status),
+            UserReadModelAttributeKey::CreatedAt => {
+                UserReadModelAttributeValue::CreatedAt(self.created_at)
+            }
             UserReadModelAttributeKey::Username => {
                 UserReadModelAttributeValue::Username(self.username.clone())
             }
@@ -62,6 +67,7 @@ impl ReadModel for UserReadModel {
 mod tests {
     use appletheia::application::read_model::ReadModelView;
     use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, Username};
+    use chrono::DateTime;
     use serde_json::json;
 
     use super::{UserReadModel, UserReadModelFilter, UserStatus};
@@ -80,6 +86,7 @@ mod tests {
         let user = UserReadModel {
             id: user_id,
             status: UserStatus::Active,
+            created_at: DateTime::UNIX_EPOCH.into(),
             username: None,
             display_name: None,
             bio: None,
@@ -161,6 +168,7 @@ mod tests {
             read_model: UserReadModel {
                 id: UserId::new(),
                 status: UserStatus::Inactive,
+                created_at: DateTime::UNIX_EPOCH.into(),
                 username: None,
                 display_name: None,
                 bio: None,
@@ -187,6 +195,7 @@ mod tests {
             read_model: UserReadModel {
                 id,
                 status: UserStatus::Active,
+                created_at: DateTime::UNIX_EPOCH.into(),
                 username: Some(Username::new("alice".to_owned()).unwrap()),
                 display_name: Some(UserDisplayName::new("Alice".to_owned()).unwrap()),
                 bio: Some(UserBio::new("Hello".to_owned()).unwrap()),
@@ -204,6 +213,7 @@ mod tests {
                 "type": "user",
                 "id": id.to_string(),
                 "attributes": {
+                    "created_at": "1970-01-01T00:00:00Z",
                     "username": "alice",
                     "display_name": "Alice",
                     "bio": "Hello",
@@ -220,6 +230,7 @@ mod tests {
             read_model: UserReadModel {
                 id,
                 status: UserStatus::Active,
+                created_at: DateTime::UNIX_EPOCH.into(),
                 username: None,
                 display_name: None,
                 bio: None,
@@ -237,6 +248,7 @@ mod tests {
                 "type": "user",
                 "id": id.to_string(),
                 "attributes": {
+                    "created_at": "1970-01-01T00:00:00Z",
                     "username": null,
                     "display_name": null,
                     "bio": null,

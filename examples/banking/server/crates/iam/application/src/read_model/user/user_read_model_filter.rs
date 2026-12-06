@@ -15,6 +15,7 @@ impl ReadModelFieldFilter for UserReadModelFilter {
     fn attribute_keys(&self) -> &[Self::AttributeKey] {
         match self {
             Self::Public => &[
+                UserReadModelAttributeKey::CreatedAt,
                 UserReadModelAttributeKey::Username,
                 UserReadModelAttributeKey::DisplayName,
                 UserReadModelAttributeKey::Bio,
@@ -22,6 +23,7 @@ impl ReadModelFieldFilter for UserReadModelFilter {
             ],
             Self::Private => &[
                 UserReadModelAttributeKey::Status,
+                UserReadModelAttributeKey::CreatedAt,
                 UserReadModelAttributeKey::Username,
                 UserReadModelAttributeKey::DisplayName,
                 UserReadModelAttributeKey::Bio,
