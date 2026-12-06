@@ -19,10 +19,6 @@ pub struct PgUserReadModelReader {
 }
 
 impl PgUserReadModelReader {
-    const SELECT_USERS: &str =
-        "SELECT id, status, username, display_name, bio, picture, identity_ids
-         FROM users WHERE status <> 'deleted'";
-
     pub fn new(picture_base_url: Url) -> Self {
         Self { picture_base_url }
     }
@@ -66,8 +62,8 @@ impl PgUserReadModelReader {
         uow: &mut PgUnitOfWork,
         mut query: QueryBuilder<Postgres>,
         cursor: UserListCursor,
-        before_limit: u32,
-        after_limit: u32,
+        before_limit: Option<ReadModelWindowSize>,
+        after_limit: Option<ReadModelWindowSize>,
     ) -> Result<
         (
             Vec<PgUserRow>,
@@ -82,18 +78,27 @@ impl PgUserReadModelReader {
             ReadModelWindowSortDirection::Asc => (before_limit, after_limit),
             ReadModelWindowSortDirection::Desc => (after_limit, before_limit),
         };
-        // Read both sides and the optional anchor in one snapshot, with one lookahead per side.
+        // A one-sided request can use the anchor itself as its opposite-side lookahead.
+        let (lower_operator, upper_operator) = if lower_limit.is_none() {
+            (" <= ", " > ")
+        } else {
+            (" < ", " >= ")
+        };
+        // Around needs room for both the anchor and a lookahead in the upper range.
+        let is_around = lower_limit.is_some() && upper_limit.is_some();
         let mut rows = query
-            .push("(SELECT * FROM visible_users WHERE id < ")
+            .push("(SELECT * FROM visible_users WHERE id")
+            .push(lower_operator)
             .push_bind(user_id.value())
             .push(" ORDER BY id DESC LIMIT ")
-            .push_bind(i64::from(lower_limit) + 1)
-            .push(") UNION ALL SELECT * FROM visible_users WHERE id = ")
-            .push_bind(user_id.value())
-            .push(" UNION ALL (SELECT * FROM visible_users WHERE id > ")
+            .push_bind(lower_limit.map_or(0, |limit| i64::from(limit.value())) + 1)
+            .push(") UNION ALL (SELECT * FROM visible_users WHERE id")
+            .push(upper_operator)
             .push_bind(user_id.value())
             .push(" ORDER BY id ASC LIMIT ")
-            .push_bind(i64::from(upper_limit) + 1)
+            .push_bind(
+                upper_limit.map_or(0, |limit| i64::from(limit.value())) + 1 + i64::from(is_around),
+            )
             .push(") ORDER BY id ASC")
             .build_query_as::<PgUserRow>()
             .fetch_all(&mut **uow.transaction_mut())
@@ -103,17 +108,15 @@ impl PgUserReadModelReader {
         let lower_end = rows.partition_point(|row| row.id < user_id);
         let upper_start = rows.partition_point(|row| row.id <= user_id);
         // Before and After exclude the anchor; Around includes it if it still exists.
-        let start = if lower_limit == 0 {
-            upper_start
-        } else {
-            lower_end.saturating_sub(lower_limit as usize)
+        let start = match lower_limit {
+            Some(limit) => lower_end.saturating_sub(limit.value() as usize),
+            None => upper_start,
         };
-        let end = if upper_limit == 0 {
-            lower_end
-        } else {
-            upper_start
-                .saturating_add(upper_limit as usize)
-                .min(rows.len())
+        let end = match upper_limit {
+            Some(limit) => upper_start
+                .saturating_add(limit.value() as usize)
+                .min(rows.len()),
+            None => lower_end,
         };
         let has_lower = start > 0;
         let has_upper = end < rows.len();
@@ -138,12 +141,15 @@ impl UserReadModelReader for PgUserReadModelReader {
         uow: &mut Self::Uow,
         lookup_key: UserLookupKey,
     ) -> Result<Option<UserReadModel>, UserReadModelReaderError> {
-        let mut query = QueryBuilder::<Postgres>::new(Self::SELECT_USERS);
-        query.push(" AND ");
+        let mut query = QueryBuilder::<Postgres>::new(
+            "SELECT id, status, username, display_name, bio, picture, identity_ids
+             FROM users
+             WHERE status <> 'deleted'",
+        );
         match &lookup_key {
-            UserLookupKey::Id(id) => query.push("id = ").push_bind(id.value()),
+            UserLookupKey::Id(id) => query.push(" AND id = ").push_bind(id.value()),
             UserLookupKey::Username(username) => {
-                query.push("username = ").push_bind(username.value())
+                query.push(" AND username = ").push_bind(username.value())
             }
         };
         let mut rows = query
@@ -167,8 +173,12 @@ impl UserReadModelReader for PgUserReadModelReader {
         criteria: UserListCriteria,
         window: ReadModelWindowRequest<UserListCursor>,
     ) -> Result<UserReadModelPage, UserReadModelReaderError> {
-        let mut query = QueryBuilder::<Postgres>::new("WITH visible_users AS NOT MATERIALIZED (");
-        query.push(Self::SELECT_USERS);
+        let mut query = QueryBuilder::<Postgres>::new(
+            "WITH visible_users AS NOT MATERIALIZED (
+                 SELECT id, status, username, display_name, bio, picture, identity_ids
+                 FROM users
+                 WHERE status <> 'deleted'",
+        );
         if let Some(usernames) = criteria.usernames {
             let usernames: Vec<String> = usernames.into_iter().map(String::from).collect();
             query
@@ -188,24 +198,20 @@ impl UserReadModelReader for PgUserReadModelReader {
                 }
             },
             ReadModelWindowRequest::Before { cursor, limit } => {
-                self.cursor_page(uow, query, cursor, limit.value(), 0).await
+                self.cursor_page(uow, query, cursor, Some(limit), None)
+                    .await
             }
             ReadModelWindowRequest::After { cursor, limit } => {
-                self.cursor_page(uow, query, cursor, 0, limit.value()).await
+                self.cursor_page(uow, query, cursor, None, Some(limit))
+                    .await
             }
             ReadModelWindowRequest::Around {
                 cursor,
                 before_limit,
                 after_limit,
             } => {
-                self.cursor_page(
-                    uow,
-                    query,
-                    cursor,
-                    before_limit.value(),
-                    after_limit.value(),
-                )
-                .await
+                self.cursor_page(uow, query, cursor, Some(before_limit), Some(after_limit))
+                    .await
             }
         }?;
         let window = direction.map(|direction| {
@@ -339,6 +345,20 @@ mod tests {
                         false,
                     ),
                     (
+                        ReadModelWindowRequest::Around {
+                            cursor: cursor(middle),
+                            before_limit: one,
+                            after_limit: one,
+                        },
+                        if anchor_deleted {
+                            vec![second, fourth]
+                        } else {
+                            vec![second, middle, fourth]
+                        },
+                        true,
+                        true,
+                    ),
+                    (
                         ReadModelWindowRequest::After {
                             cursor: cursor(last),
                             limit,
@@ -449,6 +469,9 @@ mod tests {
         let one = ReadModelWindowSize::new(1).unwrap();
         let two = ReadModelWindowSize::new(2).unwrap();
         let all = ReadModelWindowSize::new(10).unwrap();
+        let alice_only = UserListCriteria {
+            usernames: Some(vec![Username::try_from("alice").unwrap()]),
+        };
         for (criteria, window, expected, bounds) in [
             (
                 &criteria,
@@ -491,6 +514,24 @@ mod tests {
                     after_limit: one,
                 },
                 vec![2, 4],
+                Some((false, true)),
+            ),
+            (
+                &alice_only,
+                ReadModelWindowRequest::After {
+                    cursor: cursor(4),
+                    limit: one,
+                },
+                vec![],
+                Some((true, false)),
+            ),
+            (
+                &alice_only,
+                ReadModelWindowRequest::Before {
+                    cursor: cursor(4),
+                    limit: one,
+                },
+                vec![],
                 Some((false, true)),
             ),
             (
