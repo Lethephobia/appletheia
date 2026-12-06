@@ -92,7 +92,8 @@ pub use projection::{
     UserProjectorError,
 };
 pub use query::{
-    UserPrivateQuery, UserPrivateQueryHandler, UserPrivateQueryHandlerError, UserPublicQuery,
+    UserPrivateQuery, UserPrivateQueryHandler, UserPrivateQueryHandlerError, UserPublicListQuery,
+    UserPublicListQueryHandler, UserPublicListQueryHandlerError, UserPublicQuery,
     UserPublicQueryHandler, UserPublicQueryHandlerError,
 };
 pub use read_model::*;

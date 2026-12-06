@@ -12,7 +12,7 @@ use super::pg_user_row_error::PgUserRowError;
 #[derive(FromRow)]
 pub(super) struct PgUserRow {
     #[sqlx(try_from = "Uuid")]
-    id: UserId,
+    pub(super) id: UserId,
     status: String,
     username: Option<String>,
     display_name: Option<String>,
