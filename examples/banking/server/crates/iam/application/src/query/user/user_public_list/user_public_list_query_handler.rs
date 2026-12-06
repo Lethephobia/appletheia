@@ -44,7 +44,7 @@ where
     ) -> Result<Self::Output, Self::Error> {
         let page = self
             .user_read_model_reader
-            .list_excluding_deleted(uow, query.window)
+            .list_excluding_deleted(uow, query.criteria, query.window)
             .await?;
         Ok(ReadModelListDocument {
             data: page

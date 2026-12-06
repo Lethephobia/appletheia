@@ -1,3 +1,4 @@
+pub mod user_list_criteria;
 pub mod user_list_cursor;
 pub mod user_list_sort_key;
 pub mod user_lookup_key;
@@ -12,6 +13,7 @@ pub mod user_read_model_reader_error;
 pub mod user_read_model_relationship;
 pub mod user_read_model_relationship_key;
 
+pub use user_list_criteria::UserListCriteria;
 pub use user_list_cursor::UserListCursor;
 pub use user_list_sort_key::UserListSortKey;
 pub use user_lookup_key::UserLookupKey;

@@ -1,7 +1,8 @@
 use appletheia::application::{read_model::ReadModelWindowRequest, unit_of_work::UnitOfWork};
 
 use super::{
-    UserListCursor, UserLookupKey, UserReadModel, UserReadModelPage, UserReadModelReaderError,
+    UserListCriteria, UserListCursor, UserLookupKey, UserReadModel, UserReadModelPage,
+    UserReadModelReaderError,
 };
 
 #[allow(async_fn_in_trait)]
@@ -17,6 +18,7 @@ pub trait UserReadModelReader: Send + Sync {
     async fn list_excluding_deleted(
         &self,
         uow: &mut Self::Uow,
+        criteria: UserListCriteria,
         window: ReadModelWindowRequest<UserListCursor>,
     ) -> Result<UserReadModelPage, UserReadModelReaderError>;
 }

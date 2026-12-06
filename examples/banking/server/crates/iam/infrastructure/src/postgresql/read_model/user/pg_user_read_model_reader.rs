@@ -6,8 +6,8 @@ use appletheia::{
     infrastructure::postgresql::PgUnitOfWork,
 };
 use banking_iam_application::{
-    UserListCursor, UserListSortKey, UserLookupKey, UserReadModel, UserReadModelPage,
-    UserReadModelReader, UserReadModelReaderError,
+    UserListCriteria, UserListCursor, UserListSortKey, UserLookupKey, UserReadModel,
+    UserReadModelPage, UserReadModelReader, UserReadModelReaderError,
 };
 use sqlx::{Postgres, QueryBuilder};
 use url::Url;
@@ -30,6 +30,7 @@ impl PgUserReadModelReader {
     async fn initial_page(
         &self,
         uow: &mut PgUnitOfWork,
+        mut query: QueryBuilder<Postgres>,
         direction: Option<ReadModelWindowSortDirection>,
         limit: ReadModelWindowSize,
     ) -> Result<
@@ -41,7 +42,7 @@ impl PgUserReadModelReader {
         ),
         UserReadModelReaderError,
     > {
-        let mut query = QueryBuilder::<Postgres>::new(Self::SELECT_USERS);
+        query.push("SELECT * FROM visible_users");
         if let Some(direction) = direction {
             query.push(match direction {
                 ReadModelWindowSortDirection::Asc => " ORDER BY id ASC",
@@ -63,6 +64,7 @@ impl PgUserReadModelReader {
     async fn cursor_page(
         &self,
         uow: &mut PgUnitOfWork,
+        mut query: QueryBuilder<Postgres>,
         cursor: UserListCursor,
         before_limit: u32,
         after_limit: u32,
@@ -81,24 +83,22 @@ impl PgUserReadModelReader {
             ReadModelWindowSortDirection::Desc => (after_limit, before_limit),
         };
         // Read both sides and the optional anchor in one snapshot, with one lookahead per side.
-        let mut rows = sqlx::query_as::<_, PgUserRow>(
-            "WITH visible_users AS NOT MATERIALIZED (
-                 SELECT id, status, username, display_name, bio, picture, identity_ids
-                 FROM users WHERE status <> 'deleted'
-             )
-             (SELECT * FROM visible_users WHERE id < $1 ORDER BY id DESC LIMIT $2)
-             UNION ALL
-             SELECT * FROM visible_users WHERE id = $1
-             UNION ALL
-             (SELECT * FROM visible_users WHERE id > $1 ORDER BY id ASC LIMIT $3)
-             ORDER BY id ASC",
-        )
-        .bind(user_id.value())
-        .bind(i64::from(lower_limit) + 1)
-        .bind(i64::from(upper_limit) + 1)
-        .fetch_all(&mut **uow.transaction_mut())
-        .await
-        .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
+        let mut rows = query
+            .push("(SELECT * FROM visible_users WHERE id < ")
+            .push_bind(user_id.value())
+            .push(" ORDER BY id DESC LIMIT ")
+            .push_bind(i64::from(lower_limit) + 1)
+            .push(") UNION ALL SELECT * FROM visible_users WHERE id = ")
+            .push_bind(user_id.value())
+            .push(" UNION ALL (SELECT * FROM visible_users WHERE id > ")
+            .push_bind(user_id.value())
+            .push(" ORDER BY id ASC LIMIT ")
+            .push_bind(i64::from(upper_limit) + 1)
+            .push(") ORDER BY id ASC")
+            .build_query_as::<PgUserRow>()
+            .fetch_all(&mut **uow.transaction_mut())
+            .await
+            .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
 
         let lower_end = rows.partition_point(|row| row.id < user_id);
         let upper_start = rows.partition_point(|row| row.id <= user_id);
@@ -164,28 +164,48 @@ impl UserReadModelReader for PgUserReadModelReader {
     async fn list_excluding_deleted(
         &self,
         uow: &mut Self::Uow,
+        criteria: UserListCriteria,
         window: ReadModelWindowRequest<UserListCursor>,
     ) -> Result<UserReadModelPage, UserReadModelReaderError> {
+        let mut query = QueryBuilder::<Postgres>::new("WITH visible_users AS NOT MATERIALIZED (");
+        query.push(Self::SELECT_USERS);
+        if let Some(usernames) = criteria.usernames {
+            let usernames: Vec<String> = usernames.into_iter().map(String::from).collect();
+            query
+                .push(" AND username = ANY(")
+                .push_bind(usernames)
+                .push(")");
+        }
+        query.push(") ");
         let (rows, direction, has_before, has_after) = match window {
             ReadModelWindowRequest::Unordered { limit } => {
-                self.initial_page(uow, None, limit).await
+                self.initial_page(uow, query, None, limit).await
             }
             ReadModelWindowRequest::Ordered { sort, limit } => match sort.key {
-                UserListSortKey::Id => self.initial_page(uow, Some(sort.direction), limit).await,
+                UserListSortKey::Id => {
+                    self.initial_page(uow, query, Some(sort.direction), limit)
+                        .await
+                }
             },
             ReadModelWindowRequest::Before { cursor, limit } => {
-                self.cursor_page(uow, cursor, limit.value(), 0).await
+                self.cursor_page(uow, query, cursor, limit.value(), 0).await
             }
             ReadModelWindowRequest::After { cursor, limit } => {
-                self.cursor_page(uow, cursor, 0, limit.value()).await
+                self.cursor_page(uow, query, cursor, 0, limit.value()).await
             }
             ReadModelWindowRequest::Around {
                 cursor,
                 before_limit,
                 after_limit,
             } => {
-                self.cursor_page(uow, cursor, before_limit.value(), after_limit.value())
-                    .await
+                self.cursor_page(
+                    uow,
+                    query,
+                    cursor,
+                    before_limit.value(),
+                    after_limit.value(),
+                )
+                .await
             }
         }?;
         let window = direction.map(|direction| {
@@ -221,7 +241,7 @@ mod tests {
     use banking_iam_application::{
         UserPublicListQuery, UserPublicListQueryHandler, UserReadModelFilter,
     };
-    use banking_iam_domain::UserId;
+    use banking_iam_domain::{UserId, Username};
     use sqlx::PgPool;
     use uuid::Uuid;
 
@@ -339,7 +359,14 @@ mod tests {
                 ];
                 for (window, expected_ids, has_before, has_after) in cases {
                     let document = handler
-                        .handle(&mut uow, &context, UserPublicListQuery { window })
+                        .handle(
+                            &mut uow,
+                            &context,
+                            UserPublicListQuery {
+                                criteria: UserListCriteria::default(),
+                                window,
+                            },
+                        )
                         .await
                         .unwrap();
                     let ids: Vec<_> = document
@@ -367,11 +394,141 @@ mod tests {
             }
         }
         let query = UserPublicListQuery {
+            criteria: UserListCriteria::default(),
             window: ReadModelWindowRequest::Unordered { limit },
         };
         let unordered = handler.handle(&mut uow, &context, query).await.unwrap();
         assert_eq!(unordered.data.len(), 2);
         assert!(unordered.data.iter().all(|view| view.read_model.id != c));
         assert!(unordered.meta.is_none());
+    }
+
+    #[sqlx::test(migrations = "../../../migrations/postgresql")]
+    #[ignore = "requires Banking PostgreSQL with pg_bigm"]
+    async fn username_criteria_limit_results_and_window_boundaries(pool: PgPool) {
+        let mut uow = PgUnitOfWorkFactory::new(pool).begin().await.unwrap();
+        let handler = UserPublicListQueryHandler::new(PgUserReadModelReader::new(
+            Url::parse("https://example.com/").unwrap(),
+        ));
+        let context = RequestContext::new(
+            Uuid::now_v7().into(),
+            MessageId::new(),
+            Principal::Anonymous,
+        )
+        .unwrap();
+        let id = |n| UserId::try_from_uuid(Uuid::from_u128(n)).unwrap();
+        for (n, status, username) in [
+            (1, "active", Some("alice_extra")),
+            (2, "inactive", Some("bob")),
+            (3, "active", None),
+            (4, "active", Some("alice")),
+            (5, "deleted", Some("gone")),
+            (6, "active", Some("carol")),
+            (7, "active", Some("al")),
+        ] {
+            sqlx::query("INSERT INTO users (id, status, username) VALUES ($1, $2, $3)")
+                .bind(id(n).value())
+                .bind(status)
+                .bind(username)
+                .execute(&mut **uow.transaction_mut())
+                .await
+                .unwrap();
+        }
+
+        let criteria = UserListCriteria {
+            usernames: Some(
+                ["carol", "alice", "bob", "gone", "bob", "missing"]
+                    .map(|name| Username::try_from(name).unwrap())
+                    .to_vec(),
+            ),
+        };
+        let cursor = |n| UserListCursor::Id {
+            user_id: id(n),
+            direction: ReadModelWindowSortDirection::Asc,
+        };
+        let one = ReadModelWindowSize::new(1).unwrap();
+        let two = ReadModelWindowSize::new(2).unwrap();
+        let all = ReadModelWindowSize::new(10).unwrap();
+        for (criteria, window, expected, bounds) in [
+            (
+                &criteria,
+                ReadModelWindowRequest::Unordered { limit: all },
+                vec![2, 4, 6],
+                None,
+            ),
+            (
+                &criteria,
+                ReadModelWindowRequest::Ordered {
+                    sort: cursor(2).sort(),
+                    limit: two,
+                },
+                vec![2, 4],
+                Some((false, true)),
+            ),
+            (
+                &criteria,
+                ReadModelWindowRequest::Before {
+                    cursor: cursor(4),
+                    limit: two,
+                },
+                vec![2],
+                Some((false, true)),
+            ),
+            (
+                &criteria,
+                ReadModelWindowRequest::After {
+                    cursor: cursor(4),
+                    limit: two,
+                },
+                vec![6],
+                Some((true, false)),
+            ),
+            (
+                &criteria,
+                ReadModelWindowRequest::Around {
+                    cursor: cursor(3),
+                    before_limit: one,
+                    after_limit: one,
+                },
+                vec![2, 4],
+                Some((false, true)),
+            ),
+            (
+                &UserListCriteria {
+                    usernames: Some(vec![]),
+                },
+                ReadModelWindowRequest::Ordered {
+                    sort: cursor(2).sort(),
+                    limit: two,
+                },
+                vec![],
+                Some((false, false)),
+            ),
+        ] {
+            let query = UserPublicListQuery {
+                criteria: criteria.clone(),
+                window,
+            };
+            let document = handler.handle(&mut uow, &context, query).await.unwrap();
+            let mut ids: Vec<_> = document
+                .data
+                .iter()
+                .map(|view| view.read_model.id)
+                .collect();
+            if bounds.is_none() {
+                ids.sort_unstable();
+            }
+            assert_eq!(ids, expected.iter().copied().map(id).collect::<Vec<_>>());
+            let window = document.meta.and_then(|meta| meta.window);
+            assert_eq!(
+                window,
+                bounds.map(|(has_before, has_after)| ReadModelWindow {
+                    start_cursor: expected.first().copied().map(cursor),
+                    end_cursor: expected.last().copied().map(cursor),
+                    has_before,
+                    has_after,
+                })
+            );
+        }
     }
 }
