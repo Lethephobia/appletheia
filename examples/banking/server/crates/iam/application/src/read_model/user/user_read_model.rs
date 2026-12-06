@@ -1,12 +1,12 @@
-use appletheia::application::read_model::{ReadModel, ReadModelType};
+use appletheia::application::read_model::{ReadModel, ReadModelType, ReadModelWindowSort};
 use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, UserStatus, Username};
 
 use crate::read_model::UserIdentityReadModelId;
 
 use super::{
-    UserReadModelAttributeKey, UserReadModelAttributeValue, UserReadModelFilter,
-    UserReadModelRelationship, UserReadModelRelationshipKey,
+    UserListCursor, UserListSortKey, UserReadModelAttributeKey, UserReadModelAttributeValue,
+    UserReadModelFilter, UserReadModelRelationship, UserReadModelRelationshipKey,
 };
 
 #[derive(Clone, Debug)]
@@ -19,6 +19,22 @@ pub struct UserReadModel {
     pub bio: Option<UserBio>,
     pub picture: Option<UserPictureUrl>,
     pub identities: Vec<UserIdentityReadModelId>,
+}
+
+impl UserReadModel {
+    pub fn to_cursor(&self, sort: ReadModelWindowSort<UserListSortKey>) -> UserListCursor {
+        match sort.key {
+            UserListSortKey::Id => UserListCursor::Id {
+                user_id: self.id,
+                direction: sort.direction,
+            },
+            UserListSortKey::CreatedAt => UserListCursor::CreatedAt {
+                created_at: self.created_at,
+                user_id: self.id,
+                direction: sort.direction,
+            },
+        }
+    }
 }
 
 impl ReadModel for UserReadModel {

@@ -1,9 +1,6 @@
 use std::cmp::Ordering;
 
-use appletheia::application::read_model::ReadModelWindowSort;
-use banking_iam_application::{
-    UserIdentityReadModelId, UserListCursor, UserListSortKey, UserReadModel,
-};
+use banking_iam_application::{UserIdentityReadModelId, UserListCursor, UserReadModel};
 use banking_iam_domain::{
     UserBio, UserDisplayName, UserId, UserPictureRef, UserPictureUrl, UserStatus, Username,
 };
@@ -29,20 +26,6 @@ pub(super) struct PgUserRow {
 }
 
 impl PgUserRow {
-    pub(super) fn cursor(&self, sort: ReadModelWindowSort<UserListSortKey>) -> UserListCursor {
-        match sort.key {
-            UserListSortKey::Id => UserListCursor::Id {
-                user_id: self.id,
-                direction: sort.direction,
-            },
-            UserListSortKey::CreatedAt => UserListCursor::CreatedAt {
-                created_at: self.created_at.into(),
-                user_id: self.id,
-                direction: sort.direction,
-            },
-        }
-    }
-
     pub(super) fn cmp_cursor(&self, cursor: UserListCursor) -> Ordering {
         match cursor {
             UserListCursor::Id { user_id, .. } => self.id.cmp(&user_id),

@@ -250,17 +250,17 @@ impl UserReadModelReader for PgUserReadModelReader {
                     .await
             }
         }?;
-        let window = sort.map(|order| ReadModelWindow {
-            start_cursor: rows.first().map(|row| row.cursor(order)),
-            end_cursor: rows.last().map(|row| row.cursor(order)),
-            has_before,
-            has_after,
-        });
         let users = rows
             .into_iter()
             .map(|row| row.try_into_read_model(&self.picture_base_url))
-            .collect::<Result<_, _>>()
+            .collect::<Result<Vec<_>, _>>()
             .map_err(|source| UserReadModelReaderError::InvalidData(Box::new(source)))?;
+        let window = sort.map(|order| ReadModelWindow {
+            start_cursor: users.first().map(|user| user.to_cursor(order)),
+            end_cursor: users.last().map(|user| user.to_cursor(order)),
+            has_before,
+            has_after,
+        });
         Ok(UserReadModelPage { users, window })
     }
 }
