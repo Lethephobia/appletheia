@@ -52,7 +52,7 @@ Preserve the comparisons when updating guidance and keep them aligned with the c
 
 - [Design](references/design.md)
 
-  Use for public API shape, macro contracts, compatibility, and semver.
+  Use for public API shape, value object deserialization, macro contracts, compatibility, and semver.
 
 - [Release](references/release.md)
 

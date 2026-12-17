@@ -6,6 +6,7 @@ use super::{UniqueValueError, UniqueValuePart};
 
 /// Represents the normalized value of a unique key, independent of its namespace.
 #[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawUniqueValue")]
 pub struct UniqueValue {
     parts: Vec<UniqueValuePart>,
 }
@@ -49,6 +50,19 @@ impl UniqueValue {
             })
             .collect::<Vec<_>>()
             .join("|")
+    }
+}
+
+#[derive(Deserialize)]
+struct RawUniqueValue {
+    parts: Vec<UniqueValuePart>,
+}
+
+impl TryFrom<RawUniqueValue> for UniqueValue {
+    type Error = UniqueValueError;
+
+    fn try_from(value: RawUniqueValue) -> Result<Self, Self::Error> {
+        Self::new(value.parts)
     }
 }
 

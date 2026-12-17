@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::AuthTokenAudienceError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String")]
 pub struct AuthTokenAudience(String);
 
 impl AuthTokenAudience {
@@ -18,6 +19,14 @@ impl AuthTokenAudience {
 
     pub fn value(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for AuthTokenAudience {
+    type Error = AuthTokenAudienceError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

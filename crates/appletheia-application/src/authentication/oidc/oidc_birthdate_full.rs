@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::OidcBirthdateFullError;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "NaiveDate")]
 pub struct OidcBirthdateFull(NaiveDate);
 
 impl OidcBirthdateFull {
@@ -33,6 +34,15 @@ impl OidcBirthdateFull {
     }
 }
 
+impl TryFrom<NaiveDate> for OidcBirthdateFull {
+    type Error = OidcBirthdateFullError;
+
+    fn try_from(value: NaiveDate) -> Result<Self, Self::Error> {
+        let year = u16::try_from(value.year()).map_err(|_| OidcBirthdateFullError::InvalidDate)?;
+        Self::new(year, value.month() as u8, value.day() as u8)
+    }
+}
+
 impl Display for OidcBirthdateFull {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
@@ -48,6 +58,15 @@ impl Display for OidcBirthdateFull {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn deserialization_rejects_years_outside_the_constructor_range() {
+        for year in [-1, 65_536] {
+            let date = NaiveDate::from_ymd_opt(year, 1, 1).unwrap();
+            let json = serde_json::to_value(date).unwrap();
+            assert!(serde_json::from_value::<OidcBirthdateFull>(json).is_err());
+        }
+    }
 
     #[test]
     fn validates_numeric_date_components_together() {

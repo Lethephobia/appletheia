@@ -6,6 +6,7 @@ use super::{UniqueValue, UniqueValuesError};
 
 /// Stores one or more distinct values for a single `UniqueKey` namespace.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<UniqueValue>")]
 pub struct UniqueValues(Vec<UniqueValue>);
 
 impl UniqueValues {
@@ -53,6 +54,14 @@ impl UniqueValues {
     }
 }
 
+impl TryFrom<Vec<UniqueValue>> for UniqueValues {
+    type Error = UniqueValuesError;
+
+    fn try_from(value: Vec<UniqueValue>) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
 impl IntoIterator for UniqueValues {
     type Item = UniqueValue;
     type IntoIter = std::vec::IntoIter<UniqueValue>;
@@ -70,6 +79,29 @@ mod tests {
     fn value(input: &str) -> UniqueValue {
         UniqueValue::new(vec![UniqueValuePart::try_from(input).expect("valid part")])
             .expect("valid unique value")
+    }
+
+    #[test]
+    fn deserialization_checks_values_and_their_parts() {
+        for invalid in [
+            serde_json::json!([]),
+            serde_json::json!([{"parts": []}]),
+            serde_json::json!([{"parts": [""]}]),
+            serde_json::json!([{"parts": ["a"]}, {"parts": ["a"]}]),
+        ] {
+            assert!(serde_json::from_value::<UniqueValues>(invalid).is_err());
+        }
+
+        let values = UniqueValues::new(vec![value("a"), value("b")]).unwrap();
+        let json = serde_json::to_value(&values).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!([{"parts": ["a"]}, {"parts": ["b"]}])
+        );
+        assert_eq!(
+            serde_json::from_value::<UniqueValues>(json).unwrap(),
+            values
+        );
     }
 
     #[test]

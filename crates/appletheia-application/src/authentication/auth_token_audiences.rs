@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{AuthTokenAudience, AuthTokenAudiencesError};
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "Vec<AuthTokenAudience>")]
 pub struct AuthTokenAudiences(Vec<AuthTokenAudience>);
 
 impl AuthTokenAudiences {

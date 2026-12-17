@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::EventSequenceError;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "i64")]
 pub struct EventSequence(i64);
 
 impl EventSequence {

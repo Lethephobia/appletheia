@@ -10,7 +10,7 @@ use super::{UserId, UserPictureObjectNameError};
 
 /// Represents a user picture object name in object storage.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct UserPictureObjectName(String);
 
 impl UserPictureObjectName {

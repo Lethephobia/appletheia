@@ -6,7 +6,7 @@ use super::UniqueValuePartError;
 
 /// Represents a normalized component of a unique key.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct UniqueValuePart(String);
 
 impl UniqueValuePart {

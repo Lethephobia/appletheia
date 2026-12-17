@@ -7,7 +7,7 @@ use super::OrganizationDisplayNameError;
 
 /// Represents a validated organization display name.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct OrganizationDisplayName(String);
 
 impl OrganizationDisplayName {

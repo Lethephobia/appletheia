@@ -75,6 +75,42 @@ self.append_event(AccountEventPayload::FundsReserveRejected { reason })?;
 Ok(())
 ```
 
+### DO preserve value object invariants during deserialization
+
+Every construction path must enforce the value object's own rules. Commands, events, and
+snapshots can restore values through Serde without calling `new`. Route deserialization
+through the same checked constructor so validation and normalization also run during replay.
+Keep checks that depend on current aggregate state in the operation that emits the event.
+
+When fields constrain one another, such as an account's reserved amount and total, prefer
+a simple direct `Deserialize` implementation if the input shape permits it. Otherwise use
+a private input struct in the same file and implement `TryFrom` using the shared checks.
+
+**Good**
+
+```rust
+#[derive(Serialize, Deserialize)]
+#[serde(try_from = "String")]
+pub struct TeamName(String);
+
+impl TryFrom<String> for TeamName {
+    type Error = TeamNameError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+```
+
+**Bad**
+
+```rust
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct TeamName(String);
+// A whitespace-only name bypasses TeamName::new.
+```
+
 ### DO validate before appending a success event
 
 Validate whether the operation is allowed and whether it preserves business invariants in the

@@ -6,6 +6,7 @@ use super::AccountBalanceError;
 
 /// Represents an account's total and reserved amounts.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "RawAccountBalance")]
 pub struct AccountBalance {
     total: CurrencyAmount,
     reserved: CurrencyAmount,
@@ -46,25 +47,13 @@ impl AccountBalance {
     /// Returns a new balance with withdrawn amount.
     pub fn withdraw(&self, amount: CurrencyAmount) -> Result<Self, AccountBalanceError> {
         let total = self.total.try_sub(&amount)?;
-        if total < self.reserved {
-            return Err(AccountBalanceError::InvalidReservedBalance);
-        }
-        Ok(Self {
-            total,
-            reserved: self.reserved,
-        })
+        Self::try_from_amounts(total, self.reserved)
     }
 
     /// Returns a new balance with amount reserved.
     pub fn reserve(&self, amount: CurrencyAmount) -> Result<Self, AccountBalanceError> {
         let reserved = self.reserved.try_add(&amount)?;
-        if reserved > self.total {
-            return Err(AccountBalanceError::InvalidReservedBalance);
-        }
-        Ok(Self {
-            total: self.total,
-            reserved,
-        })
+        Self::try_from_amounts(self.total, reserved)
     }
 
     /// Returns a new balance with reserved amount released.
@@ -87,6 +76,30 @@ impl AccountBalance {
         let total = self.total.try_sub(&amount)?;
         Ok(Self { total, reserved })
     }
+
+    fn try_from_amounts(
+        total: CurrencyAmount,
+        reserved: CurrencyAmount,
+    ) -> Result<Self, AccountBalanceError> {
+        if reserved > total {
+            return Err(AccountBalanceError::InvalidReservedBalance);
+        }
+        Ok(Self { total, reserved })
+    }
+}
+
+#[derive(Deserialize)]
+struct RawAccountBalance {
+    total: CurrencyAmount,
+    reserved: CurrencyAmount,
+}
+
+impl TryFrom<RawAccountBalance> for AccountBalance {
+    type Error = AccountBalanceError;
+
+    fn try_from(value: RawAccountBalance) -> Result<Self, Self::Error> {
+        Self::try_from_amounts(value.total, value.reserved)
+    }
 }
 
 impl Default for AccountBalance {
@@ -99,6 +112,17 @@ impl Default for AccountBalance {
 mod tests {
     use super::{AccountBalance, AccountBalanceError};
     use crate::currency::CurrencyAmount;
+
+    #[test]
+    fn deserialization_rejects_reservations_above_the_total() {
+        let invalid = serde_json::json!({"total": "100", "reserved": "101"});
+        assert!(serde_json::from_value::<AccountBalance>(invalid).is_err());
+
+        let json = serde_json::json!({"total": "100", "reserved": "100"});
+        let balance: AccountBalance = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(balance.available().unwrap(), CurrencyAmount::zero());
+        assert_eq!(serde_json::to_value(balance).unwrap(), json);
+    }
 
     #[test]
     fn reserve_and_commit_update_reserved_and_total_independently() {

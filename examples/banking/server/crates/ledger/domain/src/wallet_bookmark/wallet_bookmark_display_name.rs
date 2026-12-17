@@ -7,7 +7,7 @@ use super::WalletBookmarkDisplayNameError;
 
 /// Represents a validated wallet bookmark display name.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct WalletBookmarkDisplayName(String);
 
 impl WalletBookmarkDisplayName {

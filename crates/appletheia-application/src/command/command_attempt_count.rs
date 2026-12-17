@@ -1,9 +1,9 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::CommandAttemptCountError;
 
 /// Counts handler executions for one command message.
-#[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize)]
 #[serde(transparent)]
 pub struct CommandAttemptCount(u32);
 
@@ -21,6 +21,22 @@ impl CommandAttemptCount {
     }
 }
 
+impl Default for CommandAttemptCount {
+    fn default() -> Self {
+        Self::first()
+    }
+}
+
+impl<'de> Deserialize<'de> for CommandAttemptCount {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = u32::deserialize(deserializer)?;
+        Self::try_from(i64::from(value)).map_err(serde::de::Error::custom)
+    }
+}
+
 impl TryFrom<i64> for CommandAttemptCount {
     type Error = CommandAttemptCountError;
 
@@ -30,5 +46,21 @@ impl TryFrom<i64> for CommandAttemptCount {
             return Err(CommandAttemptCountError::Zero);
         }
         Ok(Self(converted))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CommandAttemptCount;
+
+    #[test]
+    fn attempts_start_at_one() {
+        let first = CommandAttemptCount::first();
+        assert_eq!(CommandAttemptCount::default(), first);
+        assert_eq!(
+            serde_json::from_str::<CommandAttemptCount>("1").unwrap(),
+            first
+        );
+        assert!(serde_json::from_str::<CommandAttemptCount>("0").is_err());
     }
 }

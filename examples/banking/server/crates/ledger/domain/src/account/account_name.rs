@@ -7,7 +7,7 @@ use super::AccountNameError;
 
 /// Represents a validated account name.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct AccountName(String);
 
 impl AccountName {

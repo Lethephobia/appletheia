@@ -76,6 +76,10 @@ impl FromStr for OidcBirthdate {
     type Err = OidcBirthdateError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
+        if !value.is_ascii() {
+            return Err(OidcBirthdateError::InvalidFormat);
+        }
+
         match value.len() {
             4 if value.chars().all(|ch| ch.is_ascii_digit()) => {
                 Ok(Self::Year(Self::parse_year(value)?))
@@ -181,6 +185,13 @@ mod tests {
 
         assert_eq!(birthdate, OidcBirthdate::Year(OidcBirthYear::new(2000)));
         assert_eq!(birthdate.to_string(), "2000");
+    }
+
+    #[test]
+    fn rejects_non_ascii_input_at_date_boundaries() {
+        for value in ["123é01", "123é01-01"] {
+            assert!(serde_json::from_value::<OidcBirthdate>(serde_json::json!(value)).is_err());
+        }
     }
 
     #[test]

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::OidcBirthMonthError;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "u8")]
 pub struct OidcBirthMonth(u8);
 
 impl OidcBirthMonth {
@@ -18,6 +19,14 @@ impl OidcBirthMonth {
 
     pub fn value(self) -> u8 {
         self.0
+    }
+}
+
+impl TryFrom<u8> for OidcBirthMonth {
+    type Error = OidcBirthMonthError;
+
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

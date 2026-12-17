@@ -6,7 +6,7 @@ use uuid::{Uuid, Version};
 use super::ReadModelWatchEndpointIdError;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "Uuid")]
 pub struct ReadModelWatchEndpointId(Uuid);
 
 impl ReadModelWatchEndpointId {

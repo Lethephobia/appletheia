@@ -7,7 +7,7 @@ use super::CurrencyCodeError;
 
 /// Represents a validated Ledger currency code.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct CurrencyCode(String);
 
 impl CurrencyCode {

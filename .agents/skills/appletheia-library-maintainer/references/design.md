@@ -182,6 +182,35 @@ Before renaming a serialized variant, compare old/new JSON and identify affected
 Rename a serialized variant as an internal cleanup without checking wire compatibility
 ```
 
+### DO enforce value object invariants on every construction path
+
+Deserialization must apply the same validation and normalization as ordinary construction.
+Use `#[serde(try_from = "...")]` to reuse a checked conversion. Check that `Default` and other
+constructors also produce valid values. A transparent wrapper suffices when its inner type
+already enforces all invariants.
+
+For constraints spanning multiple fields, prefer a direct `Deserialize` implementation when
+it stays simple. Otherwise define a private input struct in the same file and use `TryFrom`
+to call the shared validation logic. Test invalid serialized input as well as a valid round trip.
+
+**Good**
+
+```rust
+#[derive(Serialize, Deserialize)]
+#[serde(try_from = "Uuid")]
+pub struct EventId(Uuid);
+// EventId::try_from checks the UUID version.
+```
+
+**Bad**
+
+```rust
+#[derive(Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct EventId(Uuid);
+// Any UUID can bypass the v7 check.
+```
+
 ### PREFER snake_case strings for named choices and adjacent tags for variant data
 
 Choose one JSON representation for the whole enum. Use `#[serde(rename_all = "snake_case")]` when

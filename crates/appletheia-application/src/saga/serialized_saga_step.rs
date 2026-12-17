@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{SagaStep, SerializedSagaStepError};
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "serde_json::Value")]
 pub struct SerializedSagaStep(serde_json::Value);
 
 impl SerializedSagaStep {

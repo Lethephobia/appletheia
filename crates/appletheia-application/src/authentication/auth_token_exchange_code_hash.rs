@@ -6,7 +6,7 @@ use super::AuthTokenExchangeCodeHashError;
 
 /// Represents a hashed auth token exchange code persisted by the backend.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct AuthTokenExchangeCodeHash(String);
 
 impl AuthTokenExchangeCodeHash {
@@ -32,6 +32,14 @@ impl AuthTokenExchangeCodeHash {
     /// Returns the underlying hash string.
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for AuthTokenExchangeCodeHash {
+    type Error = AuthTokenExchangeCodeHashError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

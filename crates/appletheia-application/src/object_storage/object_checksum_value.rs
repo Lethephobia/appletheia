@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::ObjectChecksumValueError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct ObjectChecksumValue(String);
 
 impl ObjectChecksumValue {
@@ -22,6 +22,14 @@ impl ObjectChecksumValue {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for ObjectChecksumValue {
+    type Error = ObjectChecksumValueError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

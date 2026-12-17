@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::jwt::JwkKeyIdError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct JwkKeyId(String);
 
 impl JwkKeyId {
@@ -18,6 +18,14 @@ impl JwkKeyId {
 
     pub fn value(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for JwkKeyId {
+    type Error = JwkKeyIdError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

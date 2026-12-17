@@ -7,6 +7,7 @@ use url::Url;
 use super::AuthTokenIssuerUrlError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String")]
 pub struct AuthTokenIssuerUrl(Url);
 
 impl AuthTokenIssuerUrl {

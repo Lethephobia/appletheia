@@ -6,7 +6,7 @@ use uuid::{Uuid, Version};
 use super::ReadModelWatchNotificationIdError;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "Uuid")]
 pub struct ReadModelWatchNotificationId(Uuid);
 
 impl ReadModelWatchNotificationId {

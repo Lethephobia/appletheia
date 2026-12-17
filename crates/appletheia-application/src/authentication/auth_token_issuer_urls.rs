@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::{AuthTokenIssuerUrl, AuthTokenIssuerUrlsError};
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "Vec<AuthTokenIssuerUrl>")]
 pub struct AuthTokenIssuerUrls(Vec<AuthTokenIssuerUrl>);
 
 impl AuthTokenIssuerUrls {

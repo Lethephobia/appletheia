@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::SerializedEventPayloadError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "serde_json::Value")]
 pub struct SerializedEventPayload(serde_json::Value);
 
 impl SerializedEventPayload {

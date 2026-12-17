@@ -7,7 +7,7 @@ use super::EmailError;
 
 /// Represents a validated email value.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct Email(String);
 
 impl Email {

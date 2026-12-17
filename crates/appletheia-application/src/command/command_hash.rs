@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::command::CommandHashError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct CommandHash(String);
 
 impl CommandHash {
@@ -27,6 +27,14 @@ impl CommandHash {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for CommandHash {
+    type Error = CommandHashError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

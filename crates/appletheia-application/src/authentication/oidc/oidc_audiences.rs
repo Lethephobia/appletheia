@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{OidcAudiencesError, OidcClientId};
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "Vec<OidcClientId>")]
 pub struct OidcAudiences(Vec<OidcClientId>);
 
 impl OidcAudiences {

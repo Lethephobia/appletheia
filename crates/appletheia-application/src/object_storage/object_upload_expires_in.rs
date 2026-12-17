@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::ObjectUploadExpiresInError;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "Duration")]
 pub struct ObjectUploadExpiresIn(Duration);
 
 impl ObjectUploadExpiresIn {
@@ -18,6 +18,14 @@ impl ObjectUploadExpiresIn {
 
     pub fn value(&self) -> Duration {
         self.0
+    }
+}
+
+impl TryFrom<Duration> for ObjectUploadExpiresIn {
+    type Error = ObjectUploadExpiresInError;
+
+    fn try_from(value: Duration) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

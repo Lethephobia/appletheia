@@ -9,7 +9,7 @@ use super::AggregateVersionError;
 /// Aggregate versions start at `0` and increase monotonically as new events are
 /// applied and persisted.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "i64")]
 pub struct AggregateVersion(i64);
 
 impl AggregateVersion {

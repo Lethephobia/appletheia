@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::ObjectContentTypeError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct ObjectContentType(String);
 
 impl ObjectContentType {

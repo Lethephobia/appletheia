@@ -10,7 +10,7 @@ use super::{OrganizationId, OrganizationPictureObjectNameError};
 
 /// Represents an organization picture object name in object storage.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct OrganizationPictureObjectName(String);
 
 impl OrganizationPictureObjectName {

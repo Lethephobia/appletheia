@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::SerializedCommandError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "serde_json::Value")]
 pub struct SerializedCommand(serde_json::Value);
 
 impl SerializedCommand {

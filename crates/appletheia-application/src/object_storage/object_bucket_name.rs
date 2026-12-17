@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::ObjectBucketNameError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct ObjectBucketName(String);
 
 impl ObjectBucketName {
@@ -19,6 +19,14 @@ impl ObjectBucketName {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for ObjectBucketName {
+    type Error = ObjectBucketNameError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

@@ -7,7 +7,7 @@ use url::Url;
 use super::SignedObjectUploadUrlError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct SignedObjectUploadUrl(Url);
 
 impl SignedObjectUploadUrl {

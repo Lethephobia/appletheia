@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::ObjectUploadHeaderNameError;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct ObjectUploadHeaderName(String);
 
 impl ObjectUploadHeaderName {
@@ -38,6 +38,14 @@ impl ObjectUploadHeaderName {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for ObjectUploadHeaderName {
+    type Error = ObjectUploadHeaderNameError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
     }
 }
 

@@ -7,7 +7,7 @@ use super::CommandFailureIdError;
 
 /// Identifies one terminal command-failure notification.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "Uuid")]
 pub struct CommandFailureId(Uuid);
 
 impl CommandFailureId {

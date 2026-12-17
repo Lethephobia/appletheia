@@ -7,7 +7,7 @@ use url::Url;
 use super::{OidcDiscoveryUrl, OidcIssuerUrlError};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "String")]
 pub struct OidcIssuerUrl(Url);
 
 impl OidcIssuerUrl {

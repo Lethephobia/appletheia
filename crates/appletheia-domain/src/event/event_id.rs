@@ -7,7 +7,7 @@ use super::EventIdError;
 
 /// Identifies an event using a UUID v7 value.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-#[serde(transparent)]
+#[serde(try_from = "Uuid")]
 pub struct EventId(Uuid);
 
 impl EventId {
@@ -55,6 +55,14 @@ impl Display for EventId {
 mod tests {
     use super::*;
     use uuid::{Uuid, Version};
+
+    #[test]
+    fn deserialization_requires_uuid_v7() {
+        let id = EventId::new();
+        let json = serde_json::to_value(id).unwrap();
+        assert_eq!(serde_json::from_value::<EventId>(json).unwrap(), id);
+        assert!(serde_json::from_value::<EventId>(serde_json::json!(Uuid::nil())).is_err());
+    }
 
     #[test]
     fn new_generates_uuid_v7() {
