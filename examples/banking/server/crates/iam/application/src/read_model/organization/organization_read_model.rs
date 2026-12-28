@@ -1,4 +1,4 @@
-use appletheia::application::read_model::{ReadModel, ReadModelType};
+use appletheia::application::read_model::{ReadModel, ReadModelType, ReadModelWindowSort};
 use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{
     OrganizationDescription, OrganizationDisplayName, OrganizationHandle, OrganizationId,
@@ -6,9 +6,9 @@ use banking_iam_domain::{
 };
 
 use super::{
-    OrganizationReadModelAttributeKey, OrganizationReadModelAttributeValue,
-    OrganizationReadModelFilter, OrganizationReadModelRelationship,
-    OrganizationReadModelRelationshipKey,
+    OrganizationListCursor, OrganizationListSortKey, OrganizationReadModelAttributeKey,
+    OrganizationReadModelAttributeValue, OrganizationReadModelFilter,
+    OrganizationReadModelRelationship, OrganizationReadModelRelationshipKey,
 };
 
 #[derive(Clone, Debug)]
@@ -22,6 +22,25 @@ pub struct OrganizationReadModel {
     pub description: Option<OrganizationDescription>,
     pub website_url: Option<OrganizationWebsiteUrl>,
     pub picture: Option<OrganizationPictureUrl>,
+}
+
+impl OrganizationReadModel {
+    pub fn to_cursor(
+        &self,
+        sort: ReadModelWindowSort<OrganizationListSortKey>,
+    ) -> OrganizationListCursor {
+        match sort.key {
+            OrganizationListSortKey::Id => OrganizationListCursor::Id {
+                organization_id: self.id,
+                direction: sort.direction,
+            },
+            OrganizationListSortKey::CreatedAt => OrganizationListCursor::CreatedAt {
+                created_at: self.created_at,
+                organization_id: self.id,
+                direction: sort.direction,
+            },
+        }
+    }
 }
 
 impl ReadModel for OrganizationReadModel {

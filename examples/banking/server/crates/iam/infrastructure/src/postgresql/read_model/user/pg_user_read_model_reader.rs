@@ -1,17 +1,15 @@
 use appletheia::{
-    application::read_model::{
-        ReadModelWindow, ReadModelWindowCursor, ReadModelWindowRequest, ReadModelWindowSize,
-        ReadModelWindowSort, ReadModelWindowSortDirection,
-    },
+    application::read_model::{ReadModelWindow, ReadModelWindowRequest},
     domain::AggregateId,
     infrastructure::postgresql::PgUnitOfWork,
 };
 use banking_iam_application::{
-    UserListCriteria, UserListCursor, UserListSortKey, UserLookupKey, UserReadModel,
-    UserReadModelPage, UserReadModelReader, UserReadModelReaderError,
+    UserListCriteria, UserListCursor, UserLookupKey, UserReadModel, UserReadModelPage,
+    UserReadModelReader, UserReadModelReaderError,
 };
 use sqlx::{Postgres, QueryBuilder};
 
+use super::super::pg_window_page::PgWindowPage;
 use super::{PgUserReadModelReaderConfig, pg_user_row::PgUserRow};
 
 pub struct PgUserReadModelReader {
@@ -21,153 +19,6 @@ pub struct PgUserReadModelReader {
 impl PgUserReadModelReader {
     pub fn new(config: PgUserReadModelReaderConfig) -> Self {
         Self { config }
-    }
-
-    fn order_by(key: UserListSortKey, direction: ReadModelWindowSortDirection) -> &'static str {
-        match (key, direction) {
-            (UserListSortKey::Id, ReadModelWindowSortDirection::Asc) => " ORDER BY id ASC",
-            (UserListSortKey::Id, ReadModelWindowSortDirection::Desc) => " ORDER BY id DESC",
-            (UserListSortKey::CreatedAt, ReadModelWindowSortDirection::Asc) => {
-                " ORDER BY created_at ASC, id ASC"
-            }
-            (UserListSortKey::CreatedAt, ReadModelWindowSortDirection::Desc) => {
-                " ORDER BY created_at DESC, id DESC"
-            }
-        }
-    }
-
-    fn push_cursor_condition(
-        query: &mut QueryBuilder<Postgres>,
-        cursor: UserListCursor,
-        operator: &'static str,
-    ) {
-        match cursor {
-            UserListCursor::Id { user_id, .. } => {
-                query.push("id").push(operator).push_bind(user_id.value());
-            }
-            UserListCursor::CreatedAt {
-                created_at,
-                user_id,
-                ..
-            } => {
-                query
-                    .push("(created_at, id)")
-                    .push(operator)
-                    .push("(")
-                    .push_bind(created_at.value())
-                    .push(", ")
-                    .push_bind(user_id.value())
-                    .push(")");
-            }
-        }
-    }
-
-    async fn initial_page(
-        &self,
-        uow: &mut PgUnitOfWork,
-        mut query: QueryBuilder<Postgres>,
-        sort: Option<ReadModelWindowSort<UserListSortKey>>,
-        limit: ReadModelWindowSize,
-    ) -> Result<
-        (
-            Vec<PgUserRow>,
-            Option<ReadModelWindowSort<UserListSortKey>>,
-            bool,
-            bool,
-        ),
-        UserReadModelReaderError,
-    > {
-        query.push("SELECT * FROM visible_users");
-        if let Some(order) = sort {
-            query.push(Self::order_by(order.key, order.direction));
-        }
-        let mut rows = query
-            .push(" LIMIT ")
-            .push_bind(i64::from(limit.value()) + i64::from(sort.is_some()))
-            .build_query_as::<PgUserRow>()
-            .fetch_all(&mut **uow.transaction_mut())
-            .await
-            .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
-        let has_after = rows.len() > limit.value() as usize;
-        rows.truncate(limit.value() as usize);
-        Ok((rows, sort, false, has_after))
-    }
-
-    async fn cursor_page(
-        &self,
-        uow: &mut PgUnitOfWork,
-        mut query: QueryBuilder<Postgres>,
-        cursor: UserListCursor,
-        before_limit: Option<ReadModelWindowSize>,
-        after_limit: Option<ReadModelWindowSize>,
-    ) -> Result<
-        (
-            Vec<PgUserRow>,
-            Option<ReadModelWindowSort<UserListSortKey>>,
-            bool,
-            bool,
-        ),
-        UserReadModelReaderError,
-    > {
-        let sort = cursor.sort();
-        let (lower_limit, upper_limit) = match sort.direction {
-            ReadModelWindowSortDirection::Asc => (before_limit, after_limit),
-            ReadModelWindowSortDirection::Desc => (after_limit, before_limit),
-        };
-        // A one-sided request can use the anchor itself as its opposite-side lookahead.
-        let (lower_operator, upper_operator) = if lower_limit.is_none() {
-            (" <= ", " > ")
-        } else {
-            (" < ", " >= ")
-        };
-        // Around needs room for both the anchor and a lookahead in the upper range.
-        let is_around = lower_limit.is_some() && upper_limit.is_some();
-        query.push("(SELECT * FROM visible_users WHERE ");
-        Self::push_cursor_condition(&mut query, cursor, lower_operator);
-        query
-            .push(Self::order_by(sort.key, ReadModelWindowSortDirection::Desc))
-            .push(" LIMIT ")
-            .push_bind(lower_limit.map_or(0, |limit| i64::from(limit.value())) + 1)
-            .push(") UNION ALL (SELECT * FROM visible_users WHERE ");
-        Self::push_cursor_condition(&mut query, cursor, upper_operator);
-        let mut rows = query
-            .push(Self::order_by(sort.key, ReadModelWindowSortDirection::Asc))
-            .push(" LIMIT ")
-            .push_bind(
-                upper_limit.map_or(0, |limit| i64::from(limit.value())) + 1 + i64::from(is_around),
-            )
-            .push(")")
-            .push(Self::order_by(sort.key, ReadModelWindowSortDirection::Asc))
-            .build_query_as::<PgUserRow>()
-            .fetch_all(&mut **uow.transaction_mut())
-            .await
-            .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
-
-        let lower_end = rows.partition_point(|row| row.cmp_cursor(cursor).is_lt());
-        let upper_start = rows.partition_point(|row| row.cmp_cursor(cursor).is_le());
-        // Before and After exclude the anchor; Around includes it if it still exists.
-        let start = match lower_limit {
-            Some(limit) => lower_end.saturating_sub(limit.value() as usize),
-            None => upper_start,
-        };
-        let end = match upper_limit {
-            Some(limit) => upper_start
-                .saturating_add(limit.value() as usize)
-                .min(rows.len()),
-            None => lower_end,
-        };
-        let has_lower = start > 0;
-        let has_upper = end < rows.len();
-        rows.truncate(end);
-        rows.drain(..start);
-        let (has_before, has_after) = match sort.direction {
-            ReadModelWindowSortDirection::Asc => (has_lower, has_upper),
-            ReadModelWindowSortDirection::Desc => {
-                rows.reverse();
-                (has_upper, has_lower)
-            }
-        };
-        Ok((rows, Some(sort), has_before, has_after))
     }
 }
 
@@ -212,7 +63,7 @@ impl UserReadModelReader for PgUserReadModelReader {
         window: ReadModelWindowRequest<UserListCursor>,
     ) -> Result<UserReadModelPage, UserReadModelReaderError> {
         let mut query = QueryBuilder::<Postgres>::new(
-            "WITH visible_users AS NOT MATERIALIZED (
+            "WITH visible_rows AS NOT MATERIALIZED (
                  SELECT id, status, created_at, username, display_name, bio, picture, identity_ids
                  FROM users
                  WHERE status <> 'deleted'",
@@ -225,40 +76,20 @@ impl UserReadModelReader for PgUserReadModelReader {
                 .push(")");
         }
         query.push(") ");
-        let (rows, sort, has_before, has_after) = match window {
-            ReadModelWindowRequest::Unordered { limit } => {
-                self.initial_page(uow, query, None, limit).await
-            }
-            ReadModelWindowRequest::Ordered { sort, limit } => {
-                self.initial_page(uow, query, Some(sort), limit).await
-            }
-            ReadModelWindowRequest::Before { cursor, limit } => {
-                self.cursor_page(uow, query, cursor, Some(limit), None)
-                    .await
-            }
-            ReadModelWindowRequest::After { cursor, limit } => {
-                self.cursor_page(uow, query, cursor, None, Some(limit))
-                    .await
-            }
-            ReadModelWindowRequest::Around {
-                cursor,
-                before_limit,
-                after_limit,
-            } => {
-                self.cursor_page(uow, query, cursor, Some(before_limit), Some(after_limit))
-                    .await
-            }
-        }?;
-        let users = rows
+        let page = PgWindowPage::<PgUserRow>::fetch(uow, query, window)
+            .await
+            .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
+        let users = page
+            .rows
             .into_iter()
             .map(|row| row.try_into_read_model(&self.config.picture_base_url))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|source| UserReadModelReaderError::InvalidData(Box::new(source)))?;
-        let window = sort.map(|order| ReadModelWindow {
+        let window = page.sort.map(|order| ReadModelWindow {
             start_cursor: users.first().map(|user| user.to_cursor(order)),
             end_cursor: users.last().map(|user| user.to_cursor(order)),
-            has_before,
-            has_after,
+            has_before: page.has_before,
+            has_after: page.has_after,
         });
         Ok(UserReadModelPage { users, window })
     }
@@ -269,14 +100,18 @@ mod tests {
     use crate::PgUserProjectionStore;
     use appletheia::application::{
         query::QueryHandler,
-        read_model::{ReadModelDocument, ReadModelWindowCursor},
+        read_model::{
+            ReadModelDocument, ReadModelWindowCursor, ReadModelWindowSize, ReadModelWindowSort,
+            ReadModelWindowSortDirection,
+        },
         request_context::{MessageId, Principal, RequestContext},
         unit_of_work::UnitOfWorkFactory,
     };
     use appletheia::domain::EventOccurredAt;
     use appletheia::infrastructure::postgresql::PgUnitOfWorkFactory;
     use banking_iam_application::{
-        UserProjectionStore, UserPublicListQuery, UserPublicListQueryHandler, UserReadModelFilter,
+        UserListSortKey, UserProjectionStore, UserPublicListQuery, UserPublicListQueryHandler,
+        UserReadModelFilter,
     };
     use banking_iam_domain::{UserId, UserStatus, Username};
     use chrono::DateTime;
