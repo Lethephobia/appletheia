@@ -11,17 +11,16 @@ use banking_iam_application::{
     UserReadModelPage, UserReadModelReader, UserReadModelReaderError,
 };
 use sqlx::{Postgres, QueryBuilder};
-use url::Url;
 
-use super::pg_user_row::PgUserRow;
+use super::{PgUserReadModelReaderConfig, pg_user_row::PgUserRow};
 
 pub struct PgUserReadModelReader {
-    picture_base_url: Url,
+    config: PgUserReadModelReaderConfig,
 }
 
 impl PgUserReadModelReader {
-    pub fn new(picture_base_url: Url) -> Self {
-        Self { picture_base_url }
+    pub fn new(config: PgUserReadModelReaderConfig) -> Self {
+        Self { config }
     }
 
     fn order_by(key: UserListSortKey, direction: ReadModelWindowSortDirection) -> &'static str {
@@ -201,7 +200,7 @@ impl UserReadModelReader for PgUserReadModelReader {
             return Err(UserReadModelReaderError::AmbiguousUsername);
         }
         let row = rows.pop();
-        row.map(|row| row.try_into_read_model(&self.picture_base_url))
+        row.map(|row| row.try_into_read_model(&self.config.picture_base_url))
             .transpose()
             .map_err(|source| UserReadModelReaderError::InvalidData(Box::new(source)))
     }
@@ -252,7 +251,7 @@ impl UserReadModelReader for PgUserReadModelReader {
         }?;
         let users = rows
             .into_iter()
-            .map(|row| row.try_into_read_model(&self.picture_base_url))
+            .map(|row| row.try_into_read_model(&self.config.picture_base_url))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|source| UserReadModelReaderError::InvalidData(Box::new(source)))?;
         let window = sort.map(|order| ReadModelWindow {
@@ -282,6 +281,7 @@ mod tests {
     use banking_iam_domain::{UserId, UserStatus, Username};
     use chrono::DateTime;
     use sqlx::PgPool;
+    use url::Url;
     use uuid::Uuid;
 
     use super::*;
@@ -290,7 +290,9 @@ mod tests {
     #[ignore = "requires Banking PostgreSQL with pg_bigm"]
     async fn lookup_and_list_preserve_creation_time_after_profile_changes(pool: PgPool) {
         let mut uow = PgUnitOfWorkFactory::new(pool).begin().await.unwrap();
-        let reader = PgUserReadModelReader::new(Url::parse("https://example.com/").unwrap());
+        let reader = PgUserReadModelReader::new(PgUserReadModelReaderConfig {
+            picture_base_url: Url::parse("https://example.com/").unwrap(),
+        });
         let id = UserId::new();
         let created_at =
             EventOccurredAt::from(DateTime::from_timestamp(946_684_800, 123_456_000).unwrap());
@@ -329,7 +331,9 @@ mod tests {
     async fn public_list_windows_follow_display_order_across_a_deleted_anchor(pool: PgPool) {
         let mut uow = PgUnitOfWorkFactory::new(pool).begin().await.unwrap();
         let handler = UserPublicListQueryHandler::new(PgUserReadModelReader::new(
-            Url::parse("https://example.com/").unwrap(),
+            PgUserReadModelReaderConfig {
+                picture_base_url: Url::parse("https://example.com/").unwrap(),
+            },
         ));
         let context = RequestContext::new(
             Uuid::now_v7().into(),
@@ -517,7 +521,9 @@ mod tests {
     async fn username_criteria_limit_results_and_window_boundaries(pool: PgPool) {
         let mut uow = PgUnitOfWorkFactory::new(pool).begin().await.unwrap();
         let handler = UserPublicListQueryHandler::new(PgUserReadModelReader::new(
-            Url::parse("https://example.com/").unwrap(),
+            PgUserReadModelReaderConfig {
+                picture_base_url: Url::parse("https://example.com/").unwrap(),
+            },
         ));
         let context = RequestContext::new(
             Uuid::now_v7().into(),
