@@ -22,3 +22,19 @@ CREATE TABLE user_identities (
 );
 
 CREATE INDEX user_identities_user_id_idx ON user_identities (user_id);
+
+CREATE TABLE organizations (
+    id UUID PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    owner_user_id UUID NOT NULL,
+    handle TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    description TEXT,
+    website_url TEXT,
+    picture JSONB
+);
+
+CREATE INDEX organizations_status_id_idx ON organizations (status, id);
+CREATE INDEX organizations_created_at_id_idx ON organizations (created_at, id) WHERE status <> 'deleted';
+CREATE INDEX organizations_handle_idx ON organizations (handle) WHERE status <> 'deleted';

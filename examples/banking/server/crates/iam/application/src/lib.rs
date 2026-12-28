@@ -87,9 +87,10 @@ pub use oidc::{
     OidcContinuationPayload, OidcReturnTo, OidcReturnToError,
 };
 pub use projection::{
-    UserIdentityProjectionStore, UserIdentityProjectionStoreError, UserIdentityProjector,
-    UserIdentityProjectorError, UserProjectionStore, UserProjectionStoreError, UserProjector,
-    UserProjectorError,
+    OrganizationProjectionStore, OrganizationProjectionStoreError, OrganizationProjector,
+    OrganizationProjectorError, UserIdentityProjectionStore, UserIdentityProjectionStoreError,
+    UserIdentityProjector, UserIdentityProjectorError, UserProjectionStore,
+    UserProjectionStoreError, UserProjector, UserProjectorError,
 };
 pub use query::{
     UserPrivateQuery, UserPrivateQueryHandler, UserPrivateQueryHandlerError, UserPublicListQuery,
