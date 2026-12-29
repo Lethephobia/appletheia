@@ -23,7 +23,7 @@ pub enum CloudEventsPubsubCommandFailureCodecError {
     CloudEventSource(#[from] CloudEventSourceError),
 
     #[error(transparent)]
-    Timestamp(#[from] chrono::ParseError),
+    Timestamp(#[from] jiff::Error),
 
     #[error("missing or invalid CloudEvent metadata: {0}")]
     InvalidMetadata(&'static str),

@@ -27,7 +27,7 @@ pub enum CloudEventsPubsubReadModelWatchNotificationCodecError {
     CloudEventSource(#[from] CloudEventSourceError),
 
     #[error(transparent)]
-    Timestamp(#[from] chrono::ParseError),
+    Timestamp(#[from] jiff::Error),
 
     #[error(transparent)]
     Uuid(#[from] uuid::Error),

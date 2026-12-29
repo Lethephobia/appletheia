@@ -149,7 +149,7 @@ mod tests {
     use appletheia::application::unit_of_work::{UnitOfWork, UnitOfWorkError};
     use appletheia::domain::Aggregate;
     use banking_iam_domain::{User, UserId, UserIdentityProvider, UserIdentitySubject};
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use uuid::Uuid;
 
     use super::{
@@ -365,8 +365,8 @@ mod tests {
     #[test]
     fn authorization_plan_requires_user_profile_editor_relationship() {
         let repository = TestRepository::new(created_user());
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = UserPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),
@@ -403,8 +403,8 @@ mod tests {
         let user = created_user();
         let user_id = user.aggregate_id();
         let repository = TestRepository::new(user);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let signer = TestObjectUploadSigner::new(signed_upload(expires_in));
         let signer_requests = signer.request.clone();
         let handler = UserPreparePictureUploadCommandHandler::new(
@@ -472,8 +472,8 @@ mod tests {
         user.deactivate().expect("user should deactivate");
         let user_id = user.aggregate_id();
         let repository = TestRepository::new(user);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = UserPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),
@@ -511,8 +511,8 @@ mod tests {
         let user = created_user();
         let user_id = user.aggregate_id();
         let repository = TestRepository::new(user);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = UserPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),
@@ -550,8 +550,8 @@ mod tests {
         let user = created_user();
         let user_id = user.aggregate_id();
         let repository = TestRepository::new(user);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = UserPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),

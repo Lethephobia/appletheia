@@ -1,5 +1,5 @@
 use appletheia_application::authentication::oidc::OidcJwksUri;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use reqwest::StatusCode;
 use reqwest::header::{
     CACHE_CONTROL, ETAG, EXPIRES, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED,
@@ -38,9 +38,9 @@ where
 
     fn resolve_expires_at(
         &self,
-        now: DateTime<Utc>,
-        computed_expires_at: Option<DateTime<Utc>>,
-    ) -> DateTime<Utc> {
+        now: Timestamp,
+        computed_expires_at: Option<Timestamp>,
+    ) -> Timestamp {
         computed_expires_at.unwrap_or(now + self.config.fallback_ttl().value())
     }
 
@@ -64,7 +64,7 @@ where
             .await
             .map_err(|source| JwksSourceError::Backend(Box::new(source)))?;
 
-        let now = Utc::now();
+        let now = Timestamp::now();
         if let Some(entry) = cached.as_ref()
             && entry.expires_at().value() >= now
         {

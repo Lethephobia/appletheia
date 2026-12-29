@@ -2,7 +2,7 @@ use appletheia_application::authentication::oidc::{
     OidcLoginAttempt, OidcLoginAttemptConsumedAt, OidcLoginAttemptExpiresAt, OidcLoginAttemptId,
     OidcLoginAttemptStartedAt, OidcNonce, OidcState, PkceCodeVerifier,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -14,9 +14,9 @@ pub struct PgOidcLoginAttemptRow {
     pub state: String,
     pub nonce: String,
     pub pkce_code_verifier: Option<String>,
-    pub started_at: DateTime<Utc>,
-    pub expires_at: DateTime<Utc>,
-    pub consumed_at: Option<DateTime<Utc>>,
+    pub started_at: Timestamp,
+    pub expires_at: Timestamp,
+    pub consumed_at: Option<Timestamp>,
 }
 
 impl PgOidcLoginAttemptRow {
@@ -41,9 +41,10 @@ impl PgOidcLoginAttemptRow {
             state,
             nonce,
             pkce_code_verifier,
-            OidcLoginAttemptStartedAt::from(self.started_at),
-            OidcLoginAttemptExpiresAt::from(self.expires_at),
-            self.consumed_at.map(OidcLoginAttemptConsumedAt::from),
+            OidcLoginAttemptStartedAt::from(self.started_at.to_jiff()),
+            OidcLoginAttemptExpiresAt::from(self.expires_at.to_jiff()),
+            self.consumed_at
+                .map(|value| OidcLoginAttemptConsumedAt::from(value.to_jiff())),
         ))
     }
 }

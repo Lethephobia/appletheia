@@ -1,21 +1,21 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// Represents when an OIDC continuation was consumed.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct OidcContinuationConsumedAt(DateTime<Utc>);
+pub struct OidcContinuationConsumedAt(Timestamp);
 
 impl OidcContinuationConsumedAt {
     /// Returns the current timestamp.
     pub fn now() -> Self {
-        Self(Utc::now())
+        Self(Timestamp::now())
     }
 
     /// Returns the wrapped timestamp.
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 }
@@ -26,13 +26,13 @@ impl Default for OidcContinuationConsumedAt {
     }
 }
 
-impl From<DateTime<Utc>> for OidcContinuationConsumedAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for OidcContinuationConsumedAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<OidcContinuationConsumedAt> for DateTime<Utc> {
+impl From<OidcContinuationConsumedAt> for Timestamp {
     fn from(value: OidcContinuationConsumedAt) -> Self {
         value.0
     }

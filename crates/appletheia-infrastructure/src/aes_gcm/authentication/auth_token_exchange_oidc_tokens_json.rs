@@ -19,7 +19,7 @@ impl AuthTokenExchangeOidcTokensJson {
             access_token: tokens.access_token().map(|value| value.value().to_owned()),
             refresh_token: tokens.refresh_token().map(|value| value.value().to_owned()),
             expires_in_seconds: tokens.expires_in().and_then(|value| {
-                let seconds = value.value().num_seconds();
+                let seconds = value.value().as_secs();
                 u64::try_from(seconds).ok()
             }),
         }

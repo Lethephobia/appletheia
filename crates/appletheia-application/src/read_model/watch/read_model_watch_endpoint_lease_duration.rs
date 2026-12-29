@@ -1,38 +1,38 @@
-use chrono::Duration;
+use jiff::SignedDuration;
 
 use super::ReadModelWatchEndpointLeaseDurationError;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ReadModelWatchEndpointLeaseDuration(Duration);
+pub struct ReadModelWatchEndpointLeaseDuration(SignedDuration);
 
 impl ReadModelWatchEndpointLeaseDuration {
-    pub fn new(value: Duration) -> Result<Self, ReadModelWatchEndpointLeaseDurationError> {
-        if value <= Duration::zero() {
+    pub fn new(value: SignedDuration) -> Result<Self, ReadModelWatchEndpointLeaseDurationError> {
+        if value <= SignedDuration::ZERO {
             return Err(ReadModelWatchEndpointLeaseDurationError::NonPositive);
         }
         Ok(Self(value))
     }
 
-    pub fn value(&self) -> Duration {
+    pub fn value(&self) -> SignedDuration {
         self.0
     }
 }
 
 impl Default for ReadModelWatchEndpointLeaseDuration {
     fn default() -> Self {
-        Self(Duration::seconds(60))
+        Self(SignedDuration::from_secs(60))
     }
 }
 
-impl TryFrom<Duration> for ReadModelWatchEndpointLeaseDuration {
+impl TryFrom<SignedDuration> for ReadModelWatchEndpointLeaseDuration {
     type Error = ReadModelWatchEndpointLeaseDurationError;
 
-    fn try_from(value: Duration) -> Result<Self, Self::Error> {
+    fn try_from(value: SignedDuration) -> Result<Self, Self::Error> {
         Self::new(value)
     }
 }
 
-impl From<ReadModelWatchEndpointLeaseDuration> for Duration {
+impl From<ReadModelWatchEndpointLeaseDuration> for SignedDuration {
     fn from(value: ReadModelWatchEndpointLeaseDuration) -> Self {
         value.value()
     }
@@ -45,15 +45,17 @@ mod tests {
     #[test]
     fn rejects_non_positive_values_and_accepts_positive_values() {
         assert!(matches!(
-            ReadModelWatchEndpointLeaseDuration::new(Duration::zero()),
+            ReadModelWatchEndpointLeaseDuration::new(SignedDuration::ZERO),
             Err(ReadModelWatchEndpointLeaseDurationError::NonPositive)
         ));
-        assert!(ReadModelWatchEndpointLeaseDuration::try_from(Duration::nanoseconds(-1)).is_err());
+        assert!(
+            ReadModelWatchEndpointLeaseDuration::try_from(SignedDuration::from_nanos(-1)).is_err()
+        );
         assert_eq!(
-            ReadModelWatchEndpointLeaseDuration::try_from(Duration::nanoseconds(1))
+            ReadModelWatchEndpointLeaseDuration::try_from(SignedDuration::from_nanos(1))
                 .unwrap()
                 .value(),
-            Duration::nanoseconds(1)
+            SignedDuration::from_nanos(1)
         );
     }
 }

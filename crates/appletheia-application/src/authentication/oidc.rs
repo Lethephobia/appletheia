@@ -96,6 +96,7 @@ pub mod oidc_user_info_client_error;
 pub mod oidc_user_info_endpoint_url;
 pub mod oidc_website_url;
 pub mod oidc_zoneinfo;
+pub mod oidc_zoneinfo_error;
 
 pub use super::pkce_code_challenge::*;
 pub use super::pkce_code_challenge_method::*;
@@ -200,3 +201,4 @@ pub use oidc_user_info_client_error::*;
 pub use oidc_user_info_endpoint_url::*;
 pub use oidc_website_url::*;
 pub use oidc_zoneinfo::*;
+pub use oidc_zoneinfo_error::*;

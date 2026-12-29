@@ -1,32 +1,32 @@
-use chrono::Duration;
+use jiff::SignedDuration;
 
 /// Bounds how long one command execution attempt holds its lease.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
-pub struct CommandExecutionLeaseDuration(Duration);
+pub struct CommandExecutionLeaseDuration(SignedDuration);
 
 impl CommandExecutionLeaseDuration {
-    pub fn new(value: Duration) -> Self {
+    pub fn new(value: SignedDuration) -> Self {
         Self(value)
     }
 
-    pub fn value(&self) -> Duration {
+    pub fn value(&self) -> SignedDuration {
         self.0
     }
 }
 
 impl Default for CommandExecutionLeaseDuration {
     fn default() -> Self {
-        Self(Duration::minutes(5))
+        Self(SignedDuration::from_mins(5))
     }
 }
 
-impl From<Duration> for CommandExecutionLeaseDuration {
-    fn from(value: Duration) -> Self {
+impl From<SignedDuration> for CommandExecutionLeaseDuration {
+    fn from(value: SignedDuration) -> Self {
         Self::new(value)
     }
 }
 
-impl From<CommandExecutionLeaseDuration> for Duration {
+impl From<CommandExecutionLeaseDuration> for SignedDuration {
     fn from(value: CommandExecutionLeaseDuration) -> Self {
         value.value()
     }
@@ -40,15 +40,15 @@ mod tests {
     fn default_is_five_minutes() {
         assert_eq!(
             CommandExecutionLeaseDuration::default().value(),
-            Duration::minutes(5)
+            SignedDuration::from_mins(5)
         );
     }
 
     #[test]
     fn conversions_round_trip() {
-        let duration = Duration::seconds(30);
+        let duration = SignedDuration::from_secs(30);
         let wrapped = CommandExecutionLeaseDuration::from(duration);
-        let restored = Duration::from(wrapped);
+        let restored = SignedDuration::from(wrapped);
 
         assert_eq!(restored, duration);
     }

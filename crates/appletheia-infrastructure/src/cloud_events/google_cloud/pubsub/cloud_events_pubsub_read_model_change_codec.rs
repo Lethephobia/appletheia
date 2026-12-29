@@ -7,8 +7,8 @@ use appletheia_application::read_model::{
     ReadModelTypeOwned,
 };
 use appletheia_domain::EventId;
-use chrono::{DateTime, Utc};
 use google_cloud_pubsub::model::Message;
+use jiff::Timestamp;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -87,10 +87,7 @@ impl PubsubMessageCodec for CloudEventsPubsubReadModelChangeCodec {
                     ),
                 ),
                 ("ce-subject", ordering_key.clone()),
-                (
-                    "ce-time",
-                    DateTime::<Utc>::from(envelope.changed_at).to_rfc3339(),
-                ),
+                ("ce-time", envelope.changed_at.value().to_string()),
                 ("ce-causationid", envelope.source_event_id.to_string()),
                 ("ce-datacontenttype", "application/json".to_owned()),
                 ("ce-partitionkey", ordering_key.clone()),
@@ -178,17 +175,13 @@ impl PubsubMessageCodec for CloudEventsPubsubReadModelChangeCodec {
                         )?
                         .parse::<Uuid>()?,
                 )?,
-                changed_at: DateTime::parse_from_rfc3339(
-                    message
-                        .attributes
-                        .get("ce-time")
-                        .map(String::as_str)
-                        .ok_or(
-                            CloudEventsPubsubReadModelChangeCodecError::MissingAttribute("ce-time"),
-                        )?,
-                )?
-                .with_timezone(&Utc)
-                .into(),
+                changed_at: message
+                    .attributes
+                    .get("ce-time")
+                    .map(String::as_str)
+                    .ok_or(CloudEventsPubsubReadModelChangeCodecError::MissingAttribute("ce-time"))?
+                    .parse::<Timestamp>()?
+                    .into(),
                 change,
             };
             let ordering_key = envelope.ordering_key();

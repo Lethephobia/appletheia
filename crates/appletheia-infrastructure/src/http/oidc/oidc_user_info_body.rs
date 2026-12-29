@@ -3,7 +3,7 @@ use appletheia_application::authentication::oidc::{
     OidcMiddleName, OidcName, OidcNickname, OidcPhoneNumber, OidcPictureUrl, OidcPreferredUsername,
     OidcProfileUrl, OidcSubject, OidcUpdatedAt, OidcUserInfo, OidcWebsiteUrl, OidcZoneinfo,
 };
-use chrono::{TimeZone, Utc};
+use jiff::Timestamp;
 use serde::Deserialize;
 use std::io;
 use url::Url;
@@ -92,7 +92,7 @@ impl OidcUserInfoBody {
             })?;
         let updated_at = self
             .updated_at
-            .map(Self::timestamp_to_datetime)
+            .map(Self::timestamp_from_unix_seconds)
             .transpose()
             .map_err(|source| OidcUserInfoBodyError::InvalidField {
                 field: "updated_at",
@@ -127,12 +127,11 @@ impl OidcUserInfoBody {
         })
     }
 
-    fn timestamp_to_datetime(seconds: u64) -> Result<chrono::DateTime<Utc>, io::Error> {
+    fn timestamp_from_unix_seconds(seconds: u64) -> Result<Timestamp, io::Error> {
         let seconds_i64 = i64::try_from(seconds)
             .map_err(|source| io::Error::new(io::ErrorKind::InvalidInput, source))?;
 
-        Utc.timestamp_opt(seconds_i64, 0)
-            .single()
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid unix timestamp"))
+        Timestamp::from_second(seconds_i64)
+            .map_err(|source| io::Error::new(io::ErrorKind::InvalidInput, source))
     }
 }

@@ -1,5 +1,5 @@
 use appletheia_domain::{AggregateVersion, EventId};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -105,12 +105,7 @@ impl PubsubMessageCodec for CloudEventsPubsubEventCodec {
                     "ce-subject",
                     format!("{}/{}", envelope.aggregate_type, envelope.aggregate_id),
                 ),
-                ("ce-time", {
-                    let timestamp: DateTime<Utc> = envelope.occurred_at.into();
-                    let encoded_time = timestamp.to_rfc3339();
-                    DateTime::parse_from_rfc3339(&encoded_time)?;
-                    encoded_time
-                }),
+                ("ce-time", envelope.occurred_at.value().to_string()),
             ]
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
@@ -222,17 +217,15 @@ impl PubsubMessageCodec for CloudEventsPubsubEventCodec {
                 )?,
                 event_name,
                 payload: SerializedEventPayload::try_from(data)?,
-                occurred_at: DateTime::parse_from_rfc3339(
-                    message
-                        .attributes
-                        .get("ce-time")
-                        .map(String::as_str)
-                        .ok_or(CloudEventsPubsubEventCodecError::MissingAttribute(
-                            "ce-time",
-                        ))?,
-                )?
-                .with_timezone(&Utc)
-                .into(),
+                occurred_at: message
+                    .attributes
+                    .get("ce-time")
+                    .map(String::as_str)
+                    .ok_or(CloudEventsPubsubEventCodecError::MissingAttribute(
+                        "ce-time",
+                    ))?
+                    .parse::<Timestamp>()?
+                    .into(),
                 context: serde_json::from_str(
                     message
                         .attributes

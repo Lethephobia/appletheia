@@ -83,7 +83,7 @@ impl<I: AggregateId, S: AggregateState> Snapshot<I, S> {
 
 #[cfg(test)]
 mod tests {
-    use chrono::Utc;
+    use jiff::Timestamp;
     use serde::{Deserialize, Serialize};
     use thiserror::Error;
     use uuid::Uuid;
@@ -157,11 +157,11 @@ mod tests {
             id: aggregate_id,
             count: 2,
         };
-        let before = Utc::now();
+        let before = Timestamp::now();
 
         let snapshot = Snapshot::new(aggregate_id, aggregate_version, state.clone());
 
-        let after = Utc::now();
+        let after = Timestamp::now();
         assert_eq!(snapshot.aggregate_id(), aggregate_id);
         assert_eq!(snapshot.aggregate_version(), aggregate_version);
         assert_eq!(snapshot.state(), &state);
@@ -180,7 +180,7 @@ mod tests {
             id: aggregate_id,
             count: 5,
         };
-        let materialized_at = SnapshotMaterializedAt::from(Utc::now());
+        let materialized_at = SnapshotMaterializedAt::from(Timestamp::now());
 
         let snapshot = Snapshot::from_persisted(
             id,

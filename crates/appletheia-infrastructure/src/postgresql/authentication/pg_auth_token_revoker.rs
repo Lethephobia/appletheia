@@ -2,7 +2,7 @@ use appletheia_application::aggregate::AggregateRef;
 use appletheia_application::authentication::{
     AuthTokenExpiresAt, AuthTokenId, AuthTokenIssuedAt, AuthTokenRevocationError, AuthTokenRevoker,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 use uuid::Uuid;
 
 use crate::postgresql::PgUnitOfWork;
@@ -34,7 +34,6 @@ impl AuthTokenRevoker for PgAuthTokenRevoker {
     ) -> Result<(), AuthTokenRevocationError> {
         let transaction = uow.transaction_mut();
         let token_id = Uuid::from(token_id);
-        let expires_at: DateTime<Utc> = expires_at.into();
 
         sqlx::query(
             r#"
@@ -58,7 +57,7 @@ impl AuthTokenRevoker for PgAuthTokenRevoker {
         )
         .bind(Uuid::now_v7())
         .bind(token_id)
-        .bind(expires_at)
+        .bind(expires_at.value().to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| AuthTokenRevocationError::Backend(Box::new(source)))?;
@@ -73,7 +72,6 @@ impl AuthTokenRevoker for PgAuthTokenRevoker {
         issued_at: AuthTokenIssuedAt,
     ) -> Result<(), AuthTokenRevocationError> {
         let transaction = uow.transaction_mut();
-        let revoke_before: DateTime<Utc> = issued_at.into();
 
         sqlx::query(
             r#"
@@ -98,7 +96,7 @@ impl AuthTokenRevoker for PgAuthTokenRevoker {
         .bind(Uuid::now_v7())
         .bind(subject.aggregate_type.value())
         .bind(subject.aggregate_id.value())
-        .bind(revoke_before)
+        .bind(issued_at.value().to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| AuthTokenRevocationError::Backend(Box::new(source)))?;

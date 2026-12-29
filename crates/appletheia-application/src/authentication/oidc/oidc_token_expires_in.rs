@@ -1,13 +1,13 @@
-use chrono::Duration;
+use jiff::SignedDuration;
 
 use super::OidcTokenExpiresInError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OidcTokenExpiresIn(Duration);
+pub struct OidcTokenExpiresIn(SignedDuration);
 
 impl OidcTokenExpiresIn {
-    pub fn new(value: Duration) -> Result<Self, OidcTokenExpiresInError> {
-        if value <= Duration::zero() {
+    pub fn new(value: SignedDuration) -> Result<Self, OidcTokenExpiresInError> {
+        if value <= SignedDuration::ZERO {
             return Err(OidcTokenExpiresInError::NonPositive);
         }
         Ok(Self(value))
@@ -17,10 +17,10 @@ impl OidcTokenExpiresIn {
         let Ok(seconds) = i64::try_from(value) else {
             return Err(OidcTokenExpiresInError::TooLarge);
         };
-        Self::new(Duration::seconds(seconds))
+        Self::new(SignedDuration::from_secs(seconds))
     }
 
-    pub fn value(&self) -> Duration {
+    pub fn value(&self) -> SignedDuration {
         self.0
     }
 }

@@ -7,7 +7,7 @@ use banking_iam_application::{
 use banking_iam_domain::{
     UserBio, UserDisplayName, UserId, UserPictureRef, UserPictureUrl, UserStatus, Username,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::{Timestamp, ToSqlx};
 use serde_json::Value;
 use sqlx::{FromRow, Postgres, QueryBuilder};
 use url::Url;
@@ -21,7 +21,7 @@ pub(super) struct PgUserRow {
     #[sqlx(try_from = "Uuid")]
     id: UserId,
     status: String,
-    created_at: DateTime<Utc>,
+    created_at: Timestamp,
     username: Option<String>,
     display_name: Option<String>,
     bio: Option<String>,
@@ -59,7 +59,7 @@ impl PgUserRow {
         Ok(UserReadModel {
             id: self.id,
             status,
-            created_at: self.created_at.into(),
+            created_at: self.created_at.to_jiff().into(),
             username: self.username.map(Username::try_from).transpose()?,
             display_name: self
                 .display_name
@@ -111,7 +111,7 @@ impl PgWindowRow for PgUserRow {
                     .push("(created_at, id)")
                     .push(operator)
                     .push("(")
-                    .push_bind(created_at.value())
+                    .push_bind(created_at.value().to_sqlx())
                     .push(", ")
                     .push_bind(user_id.value())
                     .push(")");
@@ -126,7 +126,7 @@ impl PgWindowRow for PgUserRow {
                 created_at,
                 user_id,
                 ..
-            } => (self.created_at, self.id).cmp(&(created_at.value(), user_id)),
+            } => (self.created_at.to_jiff(), self.id).cmp(&(created_at.value(), user_id)),
         }
     }
 }

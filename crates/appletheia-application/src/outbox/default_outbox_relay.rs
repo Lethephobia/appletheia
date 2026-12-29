@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 use std::time::Duration as StdDuration;
 
-use chrono::Duration;
+use jiff::SignedDuration;
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 
@@ -94,10 +94,8 @@ where
                     poll_interval = polling_options.base;
                 }
                 OutboxRelayRunReport::Idle | OutboxRelayRunReport::Throttled => {
-                    let duration: Duration = poll_interval.into();
-                    let sleep_duration = duration
-                        .to_std()
-                        .unwrap_or_else(|_| StdDuration::from_secs(0));
+                    let duration: SignedDuration = poll_interval.into();
+                    let sleep_duration = StdDuration::try_from(duration).unwrap_or_default();
 
                     if sleep_duration > StdDuration::from_secs(0) {
                         tokio::select! {

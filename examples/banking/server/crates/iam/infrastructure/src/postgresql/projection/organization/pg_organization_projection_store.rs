@@ -7,6 +7,7 @@ use banking_iam_domain::{
     OrganizationDescription, OrganizationDisplayName, OrganizationHandle, OrganizationId,
     OrganizationOwner, OrganizationPictureRef, OrganizationStatus, OrganizationWebsiteUrl,
 };
+use jiff_sqlx::ToSqlx;
 
 pub struct PgOrganizationProjectionStore;
 
@@ -38,7 +39,7 @@ impl OrganizationProjectionStore for PgOrganizationProjectionStore {
         )
         .bind(organization_id.value())
         .bind(Self::status_value(OrganizationStatus::Active))
-        .bind(created_at.value())
+        .bind(created_at.value().to_sqlx())
         .bind(owner_user_id.value())
         .bind(handle.value())
         .bind(display_name.value())
@@ -196,7 +197,7 @@ mod tests {
     use banking_iam_domain::{
         Organization, OrganizationEventPayload, OrganizationPictureObjectName, UserId,
     };
-    use chrono::{DateTime, Utc};
+    use jiff::Timestamp;
     use sqlx::{PgPool, Row};
     use uuid::Uuid;
 
@@ -215,7 +216,7 @@ mod tests {
             aggregate_version: version.try_into().unwrap(),
             event_name: payload.name().into(),
             payload: payload.try_into_json_value().unwrap().try_into().unwrap(),
-            occurred_at: DateTime::from_timestamp(version, 0).unwrap().into(),
+            occurred_at: Timestamp::new(version, 0).unwrap().into(),
             correlation_id,
             causation_id: CausationId::from(message_id),
             context: RequestContext::new(correlation_id, message_id, Principal::System).unwrap(),
@@ -343,8 +344,8 @@ mod tests {
         .unwrap();
         assert_eq!(row.get::<String, _>("status"), "deleted");
         assert_eq!(
-            row.get::<DateTime<Utc>, _>("created_at"),
-            DateTime::from_timestamp(1, 0).unwrap()
+            row.get::<jiff_sqlx::Timestamp, _>("created_at").to_jiff(),
+            Timestamp::new(1, 0).unwrap()
         );
         assert_eq!(row.get::<Uuid, _>("owner_user_id"), new_owner_id.value());
         assert_eq!(row.get::<String, _>("handle"), "acme-labs");

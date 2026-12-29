@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -20,14 +20,14 @@ pub struct PgReadModelChangeOutboxRow {
     pub id: Uuid,
     pub change_id: Uuid,
     pub source_event_id: Uuid,
-    pub changed_at: DateTime<Utc>,
+    pub changed_at: Timestamp,
     pub read_model_type: String,
     pub read_model_id: String,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     pub attempt_count: i64,
-    pub next_attempt_after: DateTime<Utc>,
+    pub next_attempt_after: Timestamp,
     pub lease_owner: Option<Uuid>,
-    pub lease_until: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
 }
 
@@ -37,7 +37,7 @@ impl PgReadModelChangeOutboxRow {
         let change = ReadModelChangeEnvelope {
             change_id: ReadModelChangeId::try_from(self.change_id)?,
             source_event_id: EventId::try_from(self.source_event_id)?,
-            changed_at: ReadModelChangedAt::from(self.changed_at),
+            changed_at: ReadModelChangedAt::from(self.changed_at.to_jiff()),
             change: ReadModelChange::new(ReadModelRef {
                 read_model_type: self.read_model_type.parse()?,
                 id: self.read_model_id.into(),
@@ -46,7 +46,7 @@ impl PgReadModelChangeOutboxRow {
 
         let attempt_count = OutboxAttemptCount::try_from(self.attempt_count)?;
 
-        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after);
+        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after.to_jiff());
 
         let lease_owner = match self.lease_owner {
             Some(owner) => {
@@ -56,9 +56,13 @@ impl PgReadModelChangeOutboxRow {
             None => None,
         };
 
-        let lease_until = self.lease_until.map(OutboxLeaseExpiresAt::from);
+        let lease_until = self
+            .lease_until
+            .map(|value| OutboxLeaseExpiresAt::from(value.to_jiff()));
 
-        let published_at = self.published_at.map(OutboxPublishedAt::from);
+        let published_at = self
+            .published_at
+            .map(|value| OutboxPublishedAt::from(value.to_jiff()));
 
         let last_error = match self.last_error {
             Some(value) => {

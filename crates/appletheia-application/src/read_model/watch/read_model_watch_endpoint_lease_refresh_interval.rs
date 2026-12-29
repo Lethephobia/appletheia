@@ -1,44 +1,46 @@
 use std::time::Duration as StdDuration;
 
-use chrono::Duration;
+use jiff::SignedDuration;
 
 use super::ReadModelWatchEndpointLeaseRefreshIntervalError;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ReadModelWatchEndpointLeaseRefreshInterval(Duration);
+pub struct ReadModelWatchEndpointLeaseRefreshInterval(SignedDuration);
 
 impl ReadModelWatchEndpointLeaseRefreshInterval {
-    pub fn new(value: Duration) -> Result<Self, ReadModelWatchEndpointLeaseRefreshIntervalError> {
-        if value <= Duration::zero() {
+    pub fn new(
+        value: SignedDuration,
+    ) -> Result<Self, ReadModelWatchEndpointLeaseRefreshIntervalError> {
+        if value <= SignedDuration::ZERO {
             return Err(ReadModelWatchEndpointLeaseRefreshIntervalError::NonPositive);
         }
         Ok(Self(value))
     }
 
-    pub fn value(&self) -> Duration {
+    pub fn value(&self) -> SignedDuration {
         self.0
     }
 
     pub fn to_std(&self) -> StdDuration {
-        StdDuration::new(self.0.num_seconds() as u64, self.0.subsec_nanos() as u32)
+        self.0.unsigned_abs()
     }
 }
 
 impl Default for ReadModelWatchEndpointLeaseRefreshInterval {
     fn default() -> Self {
-        Self(Duration::seconds(20))
+        Self(SignedDuration::from_secs(20))
     }
 }
 
-impl TryFrom<Duration> for ReadModelWatchEndpointLeaseRefreshInterval {
+impl TryFrom<SignedDuration> for ReadModelWatchEndpointLeaseRefreshInterval {
     type Error = ReadModelWatchEndpointLeaseRefreshIntervalError;
 
-    fn try_from(value: Duration) -> Result<Self, Self::Error> {
+    fn try_from(value: SignedDuration) -> Result<Self, Self::Error> {
         Self::new(value)
     }
 }
 
-impl From<ReadModelWatchEndpointLeaseRefreshInterval> for Duration {
+impl From<ReadModelWatchEndpointLeaseRefreshInterval> for SignedDuration {
     fn from(value: ReadModelWatchEndpointLeaseRefreshInterval) -> Self {
         value.value()
     }
@@ -51,29 +53,30 @@ mod tests {
     #[test]
     fn rejects_non_positive_values_and_accepts_positive_values() {
         assert!(matches!(
-            ReadModelWatchEndpointLeaseRefreshInterval::new(Duration::zero()),
+            ReadModelWatchEndpointLeaseRefreshInterval::new(SignedDuration::ZERO),
             Err(ReadModelWatchEndpointLeaseRefreshIntervalError::NonPositive)
         ));
         assert!(
-            ReadModelWatchEndpointLeaseRefreshInterval::try_from(Duration::nanoseconds(-1))
+            ReadModelWatchEndpointLeaseRefreshInterval::try_from(SignedDuration::from_nanos(-1))
                 .is_err()
         );
         assert_eq!(
-            ReadModelWatchEndpointLeaseRefreshInterval::try_from(Duration::nanoseconds(1))
+            ReadModelWatchEndpointLeaseRefreshInterval::try_from(SignedDuration::from_nanos(1))
                 .unwrap()
                 .value(),
-            Duration::nanoseconds(1)
+            SignedDuration::from_nanos(1)
         );
     }
+
     #[test]
     fn std_conversion_preserves_subseconds_and_large_durations() {
         for duration in [
-            Duration::nanoseconds(1),
-            Duration::milliseconds(1501),
-            Duration::MAX,
+            SignedDuration::from_nanos(1),
+            SignedDuration::from_millis(1501),
+            SignedDuration::MAX,
         ] {
             let interval = ReadModelWatchEndpointLeaseRefreshInterval::new(duration).unwrap();
-            assert_eq!(interval.to_std(), duration.to_std().unwrap());
+            assert_eq!(interval.to_std(), StdDuration::try_from(duration).unwrap());
         }
     }
 }

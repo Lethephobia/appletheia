@@ -1,18 +1,18 @@
 use alloy::signers::local::PrivateKeySigner;
 use banking_ledger_domain::onchain::EvmAddress;
-use chrono::Duration;
+use jiff::SignedDuration;
 
 pub struct DefaultEthereumDepositSettlementTransactionPreparerConfig {
     pub(super) settlement_contract: EvmAddress,
     pub(super) operator: PrivateKeySigner,
-    pub(super) operator_signature_ttl: Duration,
+    pub(super) operator_signature_ttl: SignedDuration,
 }
 
 impl DefaultEthereumDepositSettlementTransactionPreparerConfig {
     pub fn new(
         settlement_contract: EvmAddress,
         operator: PrivateKeySigner,
-        operator_signature_ttl: Duration,
+        operator_signature_ttl: SignedDuration,
     ) -> Self {
         Self {
             settlement_contract,

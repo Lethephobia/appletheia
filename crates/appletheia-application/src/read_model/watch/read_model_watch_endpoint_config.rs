@@ -54,7 +54,7 @@ impl Default for ReadModelWatchEndpointConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
+    use jiff::SignedDuration;
 
     #[test]
     fn refresh_interval_must_be_shorter_than_lease() {
@@ -62,7 +62,7 @@ mod tests {
             assert!(
                 ReadModelWatchEndpointConfig::new(
                     Default::default(),
-                    Duration::seconds(seconds).try_into().unwrap(),
+                    SignedDuration::from_secs(seconds).try_into().unwrap(),
                     ReadModelWatchEndpointConfig::default().watch_page_size(),
                 )
                 .is_err()

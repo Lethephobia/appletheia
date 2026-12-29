@@ -1,19 +1,19 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 /// Represents when an auth token exchange code record was created.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
-pub struct AuthTokenExchangeCodeCreatedAt(DateTime<Utc>);
+pub struct AuthTokenExchangeCodeCreatedAt(Timestamp);
 
 impl AuthTokenExchangeCodeCreatedAt {
     /// Returns the current timestamp.
     pub fn now() -> Self {
-        Self(Utc::now())
+        Self(Timestamp::now())
     }
 
     /// Returns the wrapped timestamp.
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 }
@@ -24,13 +24,13 @@ impl Default for AuthTokenExchangeCodeCreatedAt {
     }
 }
 
-impl From<DateTime<Utc>> for AuthTokenExchangeCodeCreatedAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for AuthTokenExchangeCodeCreatedAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<AuthTokenExchangeCodeCreatedAt> for DateTime<Utc> {
+impl From<AuthTokenExchangeCodeCreatedAt> for Timestamp {
     fn from(value: AuthTokenExchangeCodeCreatedAt) -> Self {
         value.0
     }

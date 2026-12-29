@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -18,9 +18,9 @@ pub struct PgAuthTokenExchangeCodeRow {
     pub code_challenge_method: Option<String>,
     pub code_challenge: Option<String>,
     pub encrypted_grant: Vec<u8>,
-    pub created_at: DateTime<Utc>,
-    pub expires_at: DateTime<Utc>,
-    pub consumed_at: Option<DateTime<Utc>>,
+    pub created_at: Timestamp,
+    pub expires_at: Timestamp,
+    pub consumed_at: Option<Timestamp>,
 }
 
 impl PgAuthTokenExchangeCodeRow {
@@ -53,9 +53,11 @@ impl PgAuthTokenExchangeCodeRow {
                 code_challenge_method,
                 code_challenge,
                 encrypted_grant: EncryptedAuthTokenExchangeGrant::new(self.encrypted_grant),
-                created_at: AuthTokenExchangeCodeCreatedAt::from(self.created_at),
-                expires_at: AuthTokenExchangeCodeExpiresAt::from(self.expires_at),
-                consumed_at: self.consumed_at.map(AuthTokenExchangeCodeConsumedAt::from),
+                created_at: AuthTokenExchangeCodeCreatedAt::from(self.created_at.to_jiff()),
+                expires_at: AuthTokenExchangeCodeExpiresAt::from(self.expires_at.to_jiff()),
+                consumed_at: self
+                    .consumed_at
+                    .map(|value| AuthTokenExchangeCodeConsumedAt::from(value.to_jiff())),
             },
         ))
     }

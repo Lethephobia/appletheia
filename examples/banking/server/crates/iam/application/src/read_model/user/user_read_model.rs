@@ -83,7 +83,7 @@ impl ReadModel for UserReadModel {
 mod tests {
     use appletheia::application::read_model::ReadModelView;
     use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureUrl, Username};
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use serde_json::json;
 
     use super::{UserReadModel, UserReadModelFilter, UserStatus};
@@ -102,7 +102,7 @@ mod tests {
         let user = UserReadModel {
             id: user_id,
             status: UserStatus::Active,
-            created_at: DateTime::UNIX_EPOCH.into(),
+            created_at: Timestamp::UNIX_EPOCH.into(),
             username: None,
             display_name: None,
             bio: None,
@@ -184,7 +184,7 @@ mod tests {
             read_model: UserReadModel {
                 id: UserId::new(),
                 status: UserStatus::Inactive,
-                created_at: DateTime::UNIX_EPOCH.into(),
+                created_at: Timestamp::UNIX_EPOCH.into(),
                 username: None,
                 display_name: None,
                 bio: None,
@@ -211,7 +211,7 @@ mod tests {
             read_model: UserReadModel {
                 id,
                 status: UserStatus::Active,
-                created_at: DateTime::UNIX_EPOCH.into(),
+                created_at: Timestamp::UNIX_EPOCH.into(),
                 username: Some(Username::new("alice".to_owned()).unwrap()),
                 display_name: Some(UserDisplayName::new("Alice".to_owned()).unwrap()),
                 bio: Some(UserBio::new("Hello".to_owned()).unwrap()),
@@ -246,7 +246,7 @@ mod tests {
             read_model: UserReadModel {
                 id,
                 status: UserStatus::Active,
-                created_at: DateTime::UNIX_EPOCH.into(),
+                created_at: Timestamp::UNIX_EPOCH.into(),
                 username: None,
                 display_name: None,
                 bio: None,

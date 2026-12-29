@@ -269,7 +269,7 @@ mod tests {
     };
     use crate::request_context::{CorrelationId, MessageId, Principal};
     use crate::unit_of_work::{UnitOfWorkError, UnitOfWorkFactoryError};
-    use chrono::Duration as ChronoDuration;
+    use jiff::SignedDuration;
 
     #[derive(Default)]
     struct State {
@@ -766,7 +766,7 @@ mod tests {
             Response::Document(vec![target("latest")]),
         ]);
         let mut watch = setup.watch();
-        watch.config.retry_options.base_delay = ChronoDuration::milliseconds(1).try_into().unwrap();
+        watch.config.retry_options.base_delay = SignedDuration::from_millis(1).try_into().unwrap();
         watch.update_query(TestQuery("intermediate")).unwrap();
         watch.update_query(TestQuery("latest")).unwrap();
         assert!(setup.backend.0.lock().unwrap().operations.is_empty());
@@ -834,7 +834,7 @@ mod tests {
             Response::Document(vec![target("new")]),
         ]);
         let mut watch = setup.watch();
-        watch.config.retry_options.base_delay = ChronoDuration::milliseconds(1).try_into().unwrap();
+        watch.config.retry_options.base_delay = SignedDuration::from_millis(1).try_into().unwrap();
         let ReadModelWatchResult::Document(document) = watch.next().await.unwrap() else {
             panic!("expected document");
         };
@@ -866,7 +866,7 @@ mod tests {
             watch.config.retry_options.max_attempts =
                 ReadModelWatchMaxAttempts::new(attempts.try_into().unwrap());
             watch.config.retry_options.base_delay =
-                ChronoDuration::milliseconds(1).try_into().unwrap();
+                SignedDuration::from_millis(1).try_into().unwrap();
             assert!(matches!(
                 watch.next().await,
                 Err(ReadModelWatchError::QueryDispatcher(
@@ -894,7 +894,7 @@ mod tests {
     async fn cancelling_backoff_stops_retry_and_allows_close() {
         let setup = Setup::new(vec![Response::Fail]);
         let mut watch = setup.watch();
-        watch.config.retry_options.base_delay = ChronoDuration::seconds(1).try_into().unwrap();
+        watch.config.retry_options.base_delay = SignedDuration::from_secs(1).try_into().unwrap();
         assert!(
             timeout(Duration::from_millis(10), watch.next())
                 .await

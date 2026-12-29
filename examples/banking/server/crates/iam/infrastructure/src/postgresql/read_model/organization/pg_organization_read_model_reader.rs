@@ -136,7 +136,7 @@ mod tests {
         OrganizationOwner, OrganizationPictureObjectName, OrganizationPictureRef,
         OrganizationPictureUrl, OrganizationStatus, User, UserId, UserStatus,
     };
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use serde_json::json;
     use sqlx::PgPool;
     use url::Url;
@@ -163,7 +163,7 @@ mod tests {
             .insert_organization(
                 uow,
                 id,
-                DateTime::from_timestamp(timestamp, 0).unwrap().into(),
+                Timestamp::new(timestamp, 0).unwrap().into(),
                 OrganizationOwner::User(owner_id),
                 &OrganizationHandle::try_from(handle).unwrap(),
                 &OrganizationDisplayName::try_from("Acme").unwrap(),
@@ -249,7 +249,7 @@ mod tests {
                 &mut uow,
                 owner_id,
                 UserStatus::Active,
-                DateTime::UNIX_EPOCH.into(),
+                Timestamp::UNIX_EPOCH.into(),
             )
             .await
             .unwrap();

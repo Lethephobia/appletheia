@@ -1,18 +1,18 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 use super::OutboxRetryDelay;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
-pub struct OutboxNextAttemptAt(DateTime<Utc>);
+pub struct OutboxNextAttemptAt(Timestamp);
 
 impl OutboxNextAttemptAt {
     pub fn now() -> Self {
-        Self(Utc::now())
+        Self(Timestamp::now())
     }
 
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 
@@ -27,13 +27,13 @@ impl Default for OutboxNextAttemptAt {
     }
 }
 
-impl From<DateTime<Utc>> for OutboxNextAttemptAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for OutboxNextAttemptAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<OutboxNextAttemptAt> for DateTime<Utc> {
+impl From<OutboxNextAttemptAt> for Timestamp {
     fn from(value: OutboxNextAttemptAt) -> Self {
         value.0
     }
@@ -48,13 +48,13 @@ impl Display for OutboxNextAttemptAt {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Duration;
+    use jiff::SignedDuration;
 
     #[test]
     fn default_uses_now() {
-        let before = Utc::now();
+        let before = Timestamp::now();
         let next_attempt = OutboxNextAttemptAt::default();
-        let after = Utc::now();
+        let after = Timestamp::now();
 
         let value = next_attempt.value();
         assert!(value >= before, "expected {value} to be after {before}");
@@ -62,17 +62,17 @@ mod tests {
     }
 
     #[test]
-    fn value_returns_inner_datetime() {
-        let t = Utc::now();
+    fn value_returns_inner_timestamp() {
+        let t = Timestamp::now();
         let next_attempt = OutboxNextAttemptAt::from(t);
         assert_eq!(next_attempt.value(), t);
     }
 
     #[test]
     fn next_applies_delay_duration() {
-        let base = Utc::now();
+        let base = Timestamp::now();
         let next_attempt = OutboxNextAttemptAt::from(base);
-        let delay = OutboxRetryDelay::from(Duration::seconds(30));
+        let delay = OutboxRetryDelay::from(SignedDuration::from_secs(30));
 
         let advanced = next_attempt.next(delay);
         assert_eq!(advanced.value(), base + delay.value());
@@ -80,15 +80,15 @@ mod tests {
 
     #[test]
     fn conversions_round_trip() {
-        let t = Utc::now();
+        let t = Timestamp::now();
         let wrapped: OutboxNextAttemptAt = t.into();
-        let back: DateTime<Utc> = wrapped.into();
+        let back: Timestamp = wrapped.into();
         assert_eq!(back, t);
     }
 
     #[test]
-    fn display_matches_inner_datetime() {
-        let t = Utc::now();
+    fn display_matches_inner_timestamp() {
+        let t = Timestamp::now();
         let wrapped = OutboxNextAttemptAt::from(t);
         assert_eq!(wrapped.to_string(), t.to_string());
     }

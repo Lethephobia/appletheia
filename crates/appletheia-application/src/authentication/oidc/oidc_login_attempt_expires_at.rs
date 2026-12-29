@@ -1,6 +1,6 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::{OidcLoginAttemptExpiresIn, OidcLoginAttemptStartedAt};
@@ -8,7 +8,7 @@ use super::{OidcLoginAttemptExpiresIn, OidcLoginAttemptStartedAt};
 /// Represents when an OIDC login attempt expires.
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct OidcLoginAttemptExpiresAt(DateTime<Utc>);
+pub struct OidcLoginAttemptExpiresAt(Timestamp);
 
 impl OidcLoginAttemptExpiresAt {
     /// Creates an expiration timestamp from `started_at` and the provided lifetime.
@@ -20,18 +20,18 @@ impl OidcLoginAttemptExpiresAt {
     }
 
     /// Returns the wrapped timestamp.
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 }
 
-impl From<DateTime<Utc>> for OidcLoginAttemptExpiresAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for OidcLoginAttemptExpiresAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<OidcLoginAttemptExpiresAt> for DateTime<Utc> {
+impl From<OidcLoginAttemptExpiresAt> for Timestamp {
     fn from(value: OidcLoginAttemptExpiresAt) -> Self {
         value.0
     }

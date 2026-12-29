@@ -65,7 +65,7 @@ mod tests {
         OrganizationDisplayName, OrganizationHandle, OrganizationOwner, OrganizationStatus,
         UserStatus,
     };
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use serde_json::json;
 
     use super::*;
@@ -79,7 +79,7 @@ mod tests {
         let membership = OrganizationMembershipReadModel {
             id: OrganizationMembershipId::new(),
             status: OrganizationMembershipStatus::Active,
-            created_at: DateTime::UNIX_EPOCH.into(),
+            created_at: Timestamp::UNIX_EPOCH.into(),
             organization_id: OrganizationId::new(),
             user_id: UserId::new(),
         };
@@ -131,7 +131,7 @@ mod tests {
                 read_model: OrganizationMembershipReadModel {
                     id,
                     status: OrganizationMembershipStatus::Active,
-                    created_at: DateTime::UNIX_EPOCH.into(),
+                    created_at: Timestamp::UNIX_EPOCH.into(),
                     organization_id,
                     user_id,
                 },
@@ -142,7 +142,7 @@ mod tests {
                     read_model: OrganizationReadModel {
                         id: organization_id,
                         status: OrganizationStatus::Active,
-                        created_at: DateTime::UNIX_EPOCH.into(),
+                        created_at: Timestamp::UNIX_EPOCH.into(),
                         owner: OrganizationOwner::User(UserId::new()),
                         handle: OrganizationHandle::try_from("acme").unwrap(),
                         display_name: OrganizationDisplayName::try_from("Acme").unwrap(),
@@ -156,7 +156,7 @@ mod tests {
                     read_model: UserReadModel {
                         id: user_id,
                         status: UserStatus::Active,
-                        created_at: DateTime::UNIX_EPOCH.into(),
+                        created_at: Timestamp::UNIX_EPOCH.into(),
                         username: None,
                         display_name: None,
                         bio: None,

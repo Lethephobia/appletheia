@@ -2,7 +2,7 @@ use crate::http::cache::{
     HttpResourceCacheData, HttpResourceCacheEntry, HttpResourceCacheUrl, HttpResourceEntityTag,
     HttpResourceExpiresAt, HttpResourceFetchedAt, HttpResourceLastModifiedAt,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use url::Url;
 use uuid::Uuid;
@@ -14,9 +14,9 @@ pub struct PgHttpResourceCacheRow {
     pub id: Uuid,
     pub url: String,
     pub data: Vec<u8>,
-    pub fetched_at: DateTime<Utc>,
-    pub expires_at: DateTime<Utc>,
-    pub last_modified_at: Option<DateTime<Utc>>,
+    pub fetched_at: Timestamp,
+    pub expires_at: Timestamp,
+    pub last_modified_at: Option<Timestamp>,
     pub entity_tag: Option<String>,
 }
 
@@ -28,10 +28,13 @@ impl PgHttpResourceCacheRow {
         let entry = HttpResourceCacheEntry::new(
             cache_url,
             HttpResourceCacheData::new(self.data),
-            HttpResourceFetchedAt::new(self.fetched_at),
-            HttpResourceExpiresAt::new(self.expires_at),
+            HttpResourceFetchedAt::new(self.fetched_at.to_jiff()),
+            HttpResourceExpiresAt::new(self.expires_at.to_jiff()),
         )
-        .with_last_modified_at(self.last_modified_at.map(HttpResourceLastModifiedAt::new))
+        .with_last_modified_at(
+            self.last_modified_at
+                .map(|value| HttpResourceLastModifiedAt::new(value.to_jiff())),
+        )
         .with_entity_tag(self.entity_tag.map(HttpResourceEntityTag::new));
 
         Ok(entry)

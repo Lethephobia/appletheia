@@ -6,7 +6,7 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum CloudStorageObjectUploadSignerError {
     #[error("object storage upload expiration is out of range")]
-    InvalidExpiration(#[source] chrono::OutOfRangeError),
+    InvalidExpiration(#[source] jiff::Error),
 
     #[error("object storage checksum algorithm is not supported: {algorithm:?}")]
     UnsupportedChecksumAlgorithm { algorithm: ObjectChecksumAlgorithm },

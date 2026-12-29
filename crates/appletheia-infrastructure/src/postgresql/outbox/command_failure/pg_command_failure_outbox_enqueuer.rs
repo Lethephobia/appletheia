@@ -2,7 +2,7 @@ use appletheia_application::command::{CommandFailureEnvelope, CommandTerminalRea
 use appletheia_application::outbox::command_failure::{
     CommandFailureOutboxEnqueueError, CommandFailureOutboxEnqueuer,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
 
@@ -61,7 +61,7 @@ impl CommandFailureOutboxEnqueuer for PgCommandFailureOutboxEnqueuer {
         .bind(i64::from(failure.attempt_count.value()))
         .bind(failure.correlation_id.value())
         .bind(failure.causation_id.value())
-        .bind(DateTime::<Utc>::from(failure.failed_at))
+        .bind(failure.failed_at.value().to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| CommandFailureOutboxEnqueueError::Persistence(Box::new(source)))?;

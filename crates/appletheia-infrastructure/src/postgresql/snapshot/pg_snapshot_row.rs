@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -16,7 +16,7 @@ pub(crate) struct PgSnapshotRow {
     pub aggregate_id: Uuid,
     pub aggregate_version: i64,
     pub state: serde_json::Value,
-    pub materialized_at: DateTime<Utc>,
+    pub materialized_at: Timestamp,
 }
 
 impl PgSnapshotRow {
@@ -35,7 +35,7 @@ impl PgSnapshotRow {
             aggregate_id,
             aggregate_version,
             state,
-            SnapshotMaterializedAt::from(self.materialized_at),
+            SnapshotMaterializedAt::from(self.materialized_at.to_jiff()),
         ))
     }
 }

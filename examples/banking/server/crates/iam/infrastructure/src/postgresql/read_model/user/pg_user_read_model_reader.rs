@@ -114,7 +114,8 @@ mod tests {
         UserReadModelFilter,
     };
     use banking_iam_domain::{UserId, UserStatus, Username};
-    use chrono::DateTime;
+    use jiff::Timestamp;
+    use jiff_sqlx::ToSqlx;
     use sqlx::PgPool;
     use url::Url;
     use uuid::Uuid;
@@ -129,8 +130,7 @@ mod tests {
             picture_base_url: Url::parse("https://example.com/").unwrap(),
         });
         let id = UserId::new();
-        let created_at =
-            EventOccurredAt::from(DateTime::from_timestamp(946_684_800, 123_456_000).unwrap());
+        let created_at = EventOccurredAt::from(Timestamp::new(946_684_800, 123_456_000).unwrap());
         PgUserProjectionStore
             .insert_user(&mut uow, id, UserStatus::Active, created_at)
             .await
@@ -189,7 +189,7 @@ mod tests {
             } else {
                 2
             };
-            DateTime::from_timestamp_micros(micros).unwrap()
+            Timestamp::from_microsecond(micros).unwrap()
         };
         for (id, status) in [
             (a, "active"),
@@ -201,7 +201,7 @@ mod tests {
             sqlx::query("INSERT INTO users (id, status, created_at) VALUES ($1, $2, $3)")
                 .bind(id.value())
                 .bind(status)
-                .bind(created_at(id))
+                .bind(created_at(id).to_sqlx())
                 .execute(&mut **uow.transaction_mut())
                 .await
                 .unwrap();
@@ -382,7 +382,7 @@ mod tests {
             .bind(id(n).value())
             .bind(status)
             .bind(username)
-            .bind(DateTime::UNIX_EPOCH)
+            .bind(Timestamp::UNIX_EPOCH.to_sqlx())
             .execute(&mut **uow.transaction_mut())
             .await
             .unwrap();

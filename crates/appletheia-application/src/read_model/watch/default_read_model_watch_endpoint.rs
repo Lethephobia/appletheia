@@ -319,7 +319,7 @@ mod tests {
         read_model::{ReadModelChangeId, ReadModelId, ReadModelRef, ReadModelTypeOwned},
         unit_of_work::{UnitOfWorkError, UnitOfWorkFactoryError},
     };
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use std::{
         collections::BTreeSet,
         future::pending,
@@ -622,7 +622,7 @@ mod tests {
     async fn graceful_stop_finishes_current_delivery_and_closes_receivers() {
         let config = ReadModelWatchEndpointConfig::new(
             Default::default(),
-            Duration::milliseconds(10).try_into().unwrap(),
+            SignedDuration::from_millis(10).try_into().unwrap(),
             ReadModelWatchEndpointConfig::default().watch_page_size(),
         )
         .unwrap();
@@ -743,7 +743,7 @@ mod tests {
     async fn dropped_receivers_only_remove_local_senders() {
         let config = ReadModelWatchEndpointConfig::new(
             Default::default(),
-            Duration::milliseconds(10).try_into().unwrap(),
+            SignedDuration::from_millis(10).try_into().unwrap(),
             ReadModelWatchEndpointConfig::default().watch_page_size(),
         )
         .unwrap();
@@ -857,7 +857,7 @@ mod tests {
     async fn stalled_notification_lookup_does_not_block_lease_refresh() {
         let config = ReadModelWatchEndpointConfig::new(
             Default::default(),
-            Duration::milliseconds(10).try_into().unwrap(),
+            SignedDuration::from_millis(10).try_into().unwrap(),
             ReadModelWatchEndpointConfig::default().watch_page_size(),
         )
         .unwrap();
@@ -894,7 +894,7 @@ mod tests {
     async fn endpoint_lease_failure_still_closes_all_receivers() {
         let config = ReadModelWatchEndpointConfig::new(
             Default::default(),
-            Duration::milliseconds(10).try_into().unwrap(),
+            SignedDuration::from_millis(10).try_into().unwrap(),
             ReadModelWatchEndpointConfig::default().watch_page_size(),
         )
         .unwrap();

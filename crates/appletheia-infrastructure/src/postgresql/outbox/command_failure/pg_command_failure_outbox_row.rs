@@ -16,7 +16,7 @@ use appletheia_application::request_context::{CausationId, CorrelationId, Messag
 use appletheia_application::saga::{
     SagaCommandOrigin, SagaInstanceId, SagaNameOwned, SerializedSagaStep,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -38,12 +38,12 @@ pub struct PgCommandFailureOutboxRow {
     pub command_attempt_count: i64,
     pub correlation_id: Uuid,
     pub causation_id: Uuid,
-    pub failed_at: DateTime<Utc>,
-    pub published_at: Option<DateTime<Utc>>,
+    pub failed_at: Timestamp,
+    pub published_at: Option<Timestamp>,
     pub attempt_count: i64,
-    pub next_attempt_after: DateTime<Utc>,
+    pub next_attempt_after: Timestamp,
     pub lease_owner: Option<Uuid>,
-    pub lease_until: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
 }
 
@@ -78,14 +78,18 @@ impl PgCommandFailureOutboxRow {
             attempt_count: command_attempt_count,
             correlation_id: CorrelationId::from(self.correlation_id),
             causation_id: CausationId::from(MessageId::from(self.causation_id)),
-            failed_at: self.failed_at.into(),
+            failed_at: self.failed_at.to_jiff().into(),
         };
 
         let attempt_count = OutboxAttemptCount::try_from(self.attempt_count)?;
-        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after);
+        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after.to_jiff());
         let lease_owner = self.lease_owner.map(OutboxRelayId::try_from).transpose()?;
-        let lease_until = self.lease_until.map(OutboxLeaseExpiresAt::from);
-        let published_at = self.published_at.map(OutboxPublishedAt::from);
+        let lease_until = self
+            .lease_until
+            .map(|value| OutboxLeaseExpiresAt::from(value.to_jiff()));
+        let published_at = self
+            .published_at
+            .map(|value| OutboxPublishedAt::from(value.to_jiff()));
         let last_error = self
             .last_error
             .map(serde_json::from_value::<PublishDispatchError>)

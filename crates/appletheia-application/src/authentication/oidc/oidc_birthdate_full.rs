@@ -1,23 +1,27 @@
 use std::fmt::{self, Display};
 
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::OidcBirthdateFullError;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
-#[serde(try_from = "NaiveDate")]
-pub struct OidcBirthdateFull(NaiveDate);
+#[serde(try_from = "Date")]
+pub struct OidcBirthdateFull(Date);
 
 impl OidcBirthdateFull {
     pub fn new(year: u16, month: u8, day: u8) -> Result<Self, OidcBirthdateFullError> {
-        let date = NaiveDate::from_ymd_opt(year.into(), month.into(), day.into())
-            .ok_or(OidcBirthdateFullError::InvalidDate)?;
+        let date = Date::new(
+            i16::try_from(year).map_err(|_| OidcBirthdateFullError::InvalidDate)?,
+            month as i8,
+            day as i8,
+        )
+        .map_err(|_| OidcBirthdateFullError::InvalidDate)?;
 
         Ok(Self(date))
     }
 
-    pub fn value(self) -> NaiveDate {
+    pub fn value(self) -> Date {
         self.0
     }
 
@@ -34,10 +38,10 @@ impl OidcBirthdateFull {
     }
 }
 
-impl TryFrom<NaiveDate> for OidcBirthdateFull {
+impl TryFrom<Date> for OidcBirthdateFull {
     type Error = OidcBirthdateFullError;
 
-    fn try_from(value: NaiveDate) -> Result<Self, Self::Error> {
+    fn try_from(value: Date) -> Result<Self, Self::Error> {
         let year = u16::try_from(value.year()).map_err(|_| OidcBirthdateFullError::InvalidDate)?;
         Self::new(year, value.month() as u8, value.day() as u8)
     }
@@ -61,11 +65,10 @@ mod tests {
 
     #[test]
     fn deserialization_rejects_years_outside_the_constructor_range() {
-        for year in [-1, 65_536] {
-            let date = NaiveDate::from_ymd_opt(year, 1, 1).unwrap();
-            let json = serde_json::to_value(date).unwrap();
-            assert!(serde_json::from_value::<OidcBirthdateFull>(json).is_err());
-        }
+        let date = Date::new(-1, 1, 1).unwrap();
+        let json = serde_json::to_value(date).unwrap();
+        assert!(serde_json::from_value::<OidcBirthdateFull>(json).is_err());
+        assert!(OidcBirthdateFull::new(10_000, 1, 1).is_err());
     }
 
     #[test]

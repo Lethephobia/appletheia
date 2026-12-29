@@ -9,7 +9,7 @@ use banking_ledger_application::settlement::{
     EvmUserOperation, EvmUserOperationRequest,
 };
 use banking_ledger_domain::onchain::{EvmAddress, EvmChainId, EvmTokenOwnerAddress};
-use chrono::Utc;
+use jiff::Timestamp;
 
 use super::{
     DefaultEthereumUserOperationPreparerConfig, DefaultEthereumUserOperationPreparerError,
@@ -177,10 +177,10 @@ impl EthereumUserOperationPreparer for DefaultEthereumUserOperationPreparer {
         let configured_paymaster_verification_gas_limit =
             U256::from(self.config.paymaster_verification_gas_limit);
         let paymaster_post_op_gas_limit = U256::from(self.config.paymaster_post_op_gas_limit);
-        let sponsorship_current_date_time = Utc::now();
+        let sponsorship_current_date_time = Timestamp::now();
         let sponsorship_expires_at = sponsorship_current_date_time
-            .checked_add_signed(self.config.sponsorship_signature_ttl)
-            .ok_or_else(|| {
+            .checked_add(self.config.sponsorship_signature_ttl)
+            .map_err(|_| {
                 EthereumUserOperationPreparerError::Backend(Box::new(
                     DefaultEthereumUserOperationPreparerError::SponsorshipDeadlineOverflow,
                 ))
@@ -191,7 +191,7 @@ impl EthereumUserOperationPreparer for DefaultEthereumUserOperationPreparer {
             )));
         }
         let sponsorship_valid_until =
-            u64::try_from(sponsorship_expires_at.timestamp()).map_err(|_| {
+            u64::try_from(sponsorship_expires_at.as_second()).map_err(|_| {
                 EthereumUserOperationPreparerError::Backend(Box::new(
                     DefaultEthereumUserOperationPreparerError::SponsorshipDeadlineBeforeUnixEpoch,
                 ))

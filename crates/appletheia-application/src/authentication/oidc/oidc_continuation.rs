@@ -72,7 +72,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use uuid::Uuid;
 
     use super::OidcContinuation;
@@ -88,7 +88,7 @@ mod tests {
         let expires_at =
             OidcContinuationExpiresAt::from(OidcLoginAttemptExpiresAt::from_started_at(
                 started_at,
-                OidcLoginAttemptExpiresIn::new(Duration::minutes(5)),
+                OidcLoginAttemptExpiresIn::new(SignedDuration::from_mins(5)),
             ));
 
         let continuation = OidcContinuation::new(state.clone(), "payload".to_string(), expires_at);
@@ -106,7 +106,7 @@ mod tests {
         let expires_at =
             OidcContinuationExpiresAt::from(OidcLoginAttemptExpiresAt::from_started_at(
                 started_at,
-                OidcLoginAttemptExpiresIn::new(Duration::minutes(5)),
+                OidcLoginAttemptExpiresIn::new(SignedDuration::from_mins(5)),
             ));
         let consumed_at = OidcContinuationConsumedAt::now();
 

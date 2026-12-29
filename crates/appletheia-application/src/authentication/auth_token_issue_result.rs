@@ -26,7 +26,7 @@ impl AuthTokenIssueResult {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
     use uuid::Uuid;
 
     use super::AuthTokenIssueResult;
@@ -47,8 +47,9 @@ mod tests {
             aggregate_type: AggregateTypeOwned::new("user".to_owned()).expect("valid type"),
             aggregate_id: AggregateIdValue::from(Uuid::from_u128(1)),
         };
-        let issued_at = AuthTokenIssuedAt::from(Utc::now());
-        let expires_at = AuthTokenExpiresAt::from(issued_at.value() + Duration::minutes(10));
+        let issued_at = AuthTokenIssuedAt::from(Timestamp::now());
+        let expires_at =
+            AuthTokenExpiresAt::from(issued_at.value() + SignedDuration::from_mins(10));
         let claims = AuthTokenClaims::new(
             issuer_url,
             audiences,
@@ -63,7 +64,7 @@ mod tests {
 
         assert_eq!(
             expires_in,
-            AuthTokenExpiresIn::new(Duration::minutes(10)).expect("positive duration"),
+            AuthTokenExpiresIn::new(SignedDuration::from_mins(10)).expect("positive duration"),
         );
     }
 }

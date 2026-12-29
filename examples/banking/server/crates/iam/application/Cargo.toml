@@ -8,7 +8,6 @@ edition = "2024"
 appletheia = { workspace = true, features = ["application", "domain", "macros-application"] }
 banking-iam-domain = { workspace = true }
 banking-shared-kernel-domain = { workspace = true }
-chrono = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -16,5 +15,6 @@ url = { workspace = true, features = ["serde"] }
 uuid = { workspace = true, features = ["serde", "v5", "v7"] }
 
 [dev-dependencies]
+jiff = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt"] }
 uuid = { workspace = true, features = ["v7"] }

@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -6,6 +6,6 @@ use uuid::Uuid;
 pub struct PgAuthTokenRevocationRow {
     pub id: Uuid,
     pub token_id: Uuid,
-    pub expires_at: DateTime<Utc>,
-    pub revoked_at: DateTime<Utc>,
+    pub expires_at: Timestamp,
+    pub revoked_at: Timestamp,
 }

@@ -5,7 +5,8 @@ use appletheia_application::command::{
     CommandFailedAt,
 };
 use appletheia_application::request_context::MessageId;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
 
@@ -32,7 +33,7 @@ impl CommandExecutionStore for PgCommandExecutionStore {
     ) -> Result<CommandExecutionLeaseAcquisitionResult, CommandExecutionStoreError> {
         let execution_id = CommandExecutionId::new();
         let attempt_count = CommandAttemptCount::first();
-        let lease_until = Utc::now() + lease_duration.value();
+        let lease_until = Timestamp::now() + lease_duration.value();
         let transaction = uow.transaction_mut();
         let insertion = sqlx::query(
             r#"
@@ -52,7 +53,7 @@ impl CommandExecutionStore for PgCommandExecutionStore {
         .bind(command.message_id.value())
         .bind(command.command_name.value())
         .bind(i64::from(attempt_count.value()))
-        .bind(lease_until)
+        .bind(lease_until.to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| CommandExecutionStoreError::Persistence(Box::new(source)))?;
@@ -87,8 +88,11 @@ impl CommandExecutionStore for PgCommandExecutionStore {
             return Ok(CommandExecutionLeaseAcquisitionResult::Failed);
         }
 
-        let now = Utc::now();
-        if row.lease_until.is_some_and(|lease_until| lease_until > now) {
+        let now = Timestamp::now();
+        if row
+            .lease_until
+            .is_some_and(|lease_until| lease_until.to_jiff() > now)
+        {
             return Ok(CommandExecutionLeaseAcquisitionResult::InProgress);
         }
 
@@ -108,7 +112,7 @@ impl CommandExecutionStore for PgCommandExecutionStore {
         )
         .bind(command.message_id.value())
         .bind(i64::from(attempt_count.value()))
-        .bind(lease_until)
+        .bind(lease_until.to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| CommandExecutionStoreError::Persistence(Box::new(source)))?;
@@ -121,7 +125,7 @@ impl CommandExecutionStore for PgCommandExecutionStore {
         uow: &mut Self::Uow,
         command_message_id: MessageId,
     ) -> Result<(), CommandExecutionStoreError> {
-        let succeeded_at = Utc::now();
+        let succeeded_at = Timestamp::now();
         let transaction = uow.transaction_mut();
         let result = sqlx::query(
             r#"
@@ -133,7 +137,7 @@ impl CommandExecutionStore for PgCommandExecutionStore {
             "#,
         )
         .bind(command_message_id.value())
-        .bind(succeeded_at)
+        .bind(succeeded_at.to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| CommandExecutionStoreError::Persistence(Box::new(source)))?;
@@ -196,7 +200,7 @@ impl CommandExecutionStore for PgCommandExecutionStore {
         )
         .bind(command_message_id.value())
         .bind(i64::from(attempt_count.value()))
-        .bind(DateTime::<Utc>::from(failed_at))
+        .bind(failed_at.value().to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|source| CommandExecutionStoreError::Persistence(Box::new(source)))?;

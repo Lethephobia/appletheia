@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -8,5 +8,5 @@ pub struct PgSagaProcessedCommandFailureRow {
     pub saga_instance_id: Uuid,
     pub command_failure_id: Uuid,
     pub command_message_id: Uuid,
-    pub processed_at: DateTime<Utc>,
+    pub processed_at: Timestamp,
 }

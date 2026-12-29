@@ -148,7 +148,7 @@ mod tests {
         Organization, OrganizationDisplayName, OrganizationHandle, OrganizationId,
         OrganizationOwner, UserId,
     };
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use uuid::Uuid;
 
     use super::{
@@ -370,8 +370,8 @@ mod tests {
     #[test]
     fn authorization_plan_requires_organization_profile_editor_relationship() {
         let repository = TestRepository::new(organization());
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = OrganizationPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),
@@ -411,8 +411,8 @@ mod tests {
         let organization = organization();
         let organization_id = organization.aggregate_id();
         let repository = TestRepository::new(organization);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let signer = TestObjectUploadSigner::new(signed_upload(expires_in));
         let signer_requests = signer.request.clone();
         let handler = OrganizationPreparePictureUploadCommandHandler::new(
@@ -482,8 +482,8 @@ mod tests {
             .expect("organization should be deleted");
         let organization_id = organization.aggregate_id();
         let repository = TestRepository::new(organization);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = OrganizationPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),
@@ -523,8 +523,8 @@ mod tests {
         let organization = organization();
         let organization_id = organization.aggregate_id();
         let repository = TestRepository::new(organization);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = OrganizationPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),
@@ -562,8 +562,8 @@ mod tests {
         let organization = organization();
         let organization_id = organization.aggregate_id();
         let repository = TestRepository::new(organization);
-        let expires_in =
-            ObjectUploadExpiresIn::new(Duration::minutes(10)).expect("expiration should be valid");
+        let expires_in = ObjectUploadExpiresIn::new(SignedDuration::from_mins(10))
+            .expect("expiration should be valid");
         let handler = OrganizationPreparePictureUploadCommandHandler::new(
             repository,
             TestObjectUploadSigner::new(signed_upload(expires_in)),

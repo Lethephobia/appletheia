@@ -15,7 +15,7 @@ sha = ["dep:sha2", "dep:base64"]
 jwt = ["dep:jsonwebtoken", "dep:sha2", "dep:base64", "dep:url"]
 http = ["dep:reqwest", "dep:httpdate", "dep:url", "dep:base64"]
 aes-gcm = ["dep:aes-gcm", "dep:getrandom"]
-postgresql = ["dep:sqlx"]
+postgresql = ["dep:sqlx", "dep:jiff-sqlx"]
 cloud-events = ["dep:iri-string"]
 google-cloud-pubsub = ["dep:google-cloud-pubsub", "dep:google-cloud-gax", "dep:base64"]
 google-cloud-storage = ["dep:google-cloud-storage", "dep:google-cloud-auth", "dep:bytes", "dep:base64"]
@@ -26,17 +26,17 @@ iri-string = { version = "0.7.14", optional = true }
 appletheia-domain = { workspace = true }
 appletheia-application = { workspace = true }
 thiserror = { workspace = true }
+jiff-sqlx = { version = "1.0.0", optional = true, features = ["postgres"] }
 sqlx = { version = "0.9.0", optional = true, features = [
     "runtime-tokio",
     "postgres",
     "uuid",
-    "chrono",
     "migrate",
 ] }
 uuid = { workspace = true, features = ["serde", "v7"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 google-cloud-pubsub = { version = "1.4.0", optional = true }
 google-cloud-gax = { version = "1.14.0", optional = true }
 google-cloud-auth = { version = "1.16.0", optional = true }

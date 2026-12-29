@@ -1,7 +1,7 @@
 use appletheia_application::authentication::oidc::{
     OidcContinuation, OidcContinuationConsumedAt, OidcContinuationExpiresAt, OidcState,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -13,8 +13,8 @@ pub struct PgOidcContinuationRow {
     pub id: Uuid,
     pub state: String,
     pub payload: serde_json::Value,
-    pub expires_at: DateTime<Utc>,
-    pub consumed_at: Option<DateTime<Utc>>,
+    pub expires_at: Timestamp,
+    pub consumed_at: Option<Timestamp>,
 }
 
 impl PgOidcContinuationRow {
@@ -32,8 +32,9 @@ impl PgOidcContinuationRow {
         Ok(OidcContinuation::from_persisted(
             state,
             payload,
-            OidcContinuationExpiresAt::from(self.expires_at),
-            self.consumed_at.map(OidcContinuationConsumedAt::from),
+            OidcContinuationExpiresAt::from(self.expires_at.to_jiff()),
+            self.consumed_at
+                .map(|value| OidcContinuationConsumedAt::from(value.to_jiff())),
         ))
     }
 }

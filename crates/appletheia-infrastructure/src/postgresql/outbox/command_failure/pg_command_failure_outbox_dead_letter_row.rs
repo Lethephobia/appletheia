@@ -1,6 +1,6 @@
 use appletheia_application::outbox::command_failure::CommandFailureOutbox;
 use appletheia_application::outbox::{OutboxDeadLetteredAt, OutboxLifecycle};
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -22,21 +22,21 @@ pub struct PgCommandFailureOutboxDeadLetterRow {
     pub command_attempt_count: i64,
     pub correlation_id: Uuid,
     pub causation_id: Uuid,
-    pub failed_at: DateTime<Utc>,
-    pub published_at: Option<DateTime<Utc>>,
+    pub failed_at: Timestamp,
+    pub published_at: Option<Timestamp>,
     pub attempt_count: i64,
-    pub next_attempt_after: DateTime<Utc>,
+    pub next_attempt_after: Timestamp,
     pub lease_owner: Option<Uuid>,
-    pub lease_until: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
-    pub dead_lettered_at: DateTime<Utc>,
+    pub dead_lettered_at: Timestamp,
 }
 
 impl PgCommandFailureOutboxDeadLetterRow {
     pub fn try_into_outbox(
         self,
     ) -> Result<CommandFailureOutbox, PgCommandFailureOutboxDeadLetterRowError> {
-        let dead_lettered_at = OutboxDeadLetteredAt::from(self.dead_lettered_at);
+        let dead_lettered_at = OutboxDeadLetteredAt::from(self.dead_lettered_at.to_jiff());
         let outbox_row = PgCommandFailureOutboxRow {
             id: self.command_failure_outbox_id,
             failure_sequence: self.failure_sequence,

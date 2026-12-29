@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -30,15 +30,15 @@ pub struct PgEventOutboxRow {
     pub aggregate_version: i64,
     pub event_name: String,
     pub payload: serde_json::Value,
-    pub occurred_at: DateTime<Utc>,
+    pub occurred_at: Timestamp,
     pub correlation_id: Uuid,
     pub causation_id: Uuid,
     pub context: serde_json::Value,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     pub attempt_count: i64,
-    pub next_attempt_after: DateTime<Utc>,
+    pub next_attempt_after: Timestamp,
     pub lease_owner: Option<Uuid>,
-    pub lease_until: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
 }
 
@@ -63,7 +63,7 @@ impl PgEventOutboxRow {
 
         let payload = SerializedEventPayload::try_from(self.payload)?;
 
-        let occurred_at = EventOccurredAt::from(self.occurred_at);
+        let occurred_at = EventOccurredAt::from(self.occurred_at.to_jiff());
 
         let correlation_id = CorrelationId::from(self.correlation_id);
         let causation_message_id = MessageId::from(self.causation_id);
@@ -74,7 +74,7 @@ impl PgEventOutboxRow {
 
         let attempt_count = OutboxAttemptCount::try_from(self.attempt_count)?;
 
-        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after);
+        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after.to_jiff());
 
         let lease_owner = match self.lease_owner {
             Some(owner) => {
@@ -84,9 +84,13 @@ impl PgEventOutboxRow {
             None => None,
         };
 
-        let lease_until = self.lease_until.map(OutboxLeaseExpiresAt::from);
+        let lease_until = self
+            .lease_until
+            .map(|value| OutboxLeaseExpiresAt::from(value.to_jiff()));
 
-        let published_at = self.published_at.map(OutboxPublishedAt::from);
+        let published_at = self
+            .published_at
+            .map(|value| OutboxPublishedAt::from(value.to_jiff()));
 
         let last_error = match self.last_error {
             Some(value) => {

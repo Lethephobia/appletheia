@@ -1,9 +1,9 @@
+use jiff_sqlx::ToSqlx;
 use std::marker::PhantomData;
 
 use appletheia_application::authentication::oidc::{
     OidcContinuation, OidcContinuationStore, OidcContinuationStoreError, OidcState,
 };
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;
@@ -80,8 +80,8 @@ where
         .bind(id_value)
         .bind(state_value)
         .bind(payload_value)
-        .bind(expires_at_value.value())
-        .bind(consumed_at_value.map(|value| value.value()))
+        .bind(expires_at_value.value().to_sqlx())
+        .bind(consumed_at_value.map(|timestamp| timestamp.value().to_sqlx()))
         .execute(transaction.as_mut())
         .await
         .map_err(|source| OidcContinuationStoreError::Backend(Box::new(source)))?;
@@ -120,7 +120,7 @@ where
             return Err(OidcContinuationStoreError::AlreadyConsumed);
         }
 
-        let now: DateTime<Utc> = sqlx::query_scalar("SELECT now()")
+        let now: jiff_sqlx::Timestamp = sqlx::query_scalar("SELECT now()")
             .fetch_one(transaction.as_mut())
             .await
             .map_err(|source| OidcContinuationStoreError::Backend(Box::new(source)))?;

@@ -1,18 +1,18 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct ReadModelWatchNotifiedAt(DateTime<Utc>);
+pub struct ReadModelWatchNotifiedAt(Timestamp);
 
 impl ReadModelWatchNotifiedAt {
     pub fn now() -> Self {
-        Self(Utc::now())
+        Self(Timestamp::now())
     }
 
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 }
@@ -23,13 +23,13 @@ impl Default for ReadModelWatchNotifiedAt {
     }
 }
 
-impl From<DateTime<Utc>> for ReadModelWatchNotifiedAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for ReadModelWatchNotifiedAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<ReadModelWatchNotifiedAt> for DateTime<Utc> {
+impl From<ReadModelWatchNotifiedAt> for Timestamp {
     fn from(value: ReadModelWatchNotifiedAt) -> Self {
         value.value()
     }

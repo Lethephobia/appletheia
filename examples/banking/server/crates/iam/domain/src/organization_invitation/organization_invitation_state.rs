@@ -73,7 +73,7 @@ fn issuer_user_ref_value(
 #[cfg(test)]
 mod tests {
     use appletheia::domain::{ReferenceIndexes, ReferenceValues, UniqueConstraints, UniqueValues};
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
     use uuid::Uuid;
 
     use crate::{OrganizationId, UserId};
@@ -84,7 +84,7 @@ mod tests {
     };
 
     fn expires_at() -> OrganizationInvitationExpiresAt {
-        OrganizationInvitationExpiresAt::from(Utc::now() + Duration::minutes(10))
+        OrganizationInvitationExpiresAt::from(Timestamp::now() + SignedDuration::from_mins(10))
     }
 
     #[test]

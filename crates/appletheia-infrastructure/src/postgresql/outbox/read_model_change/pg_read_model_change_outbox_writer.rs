@@ -1,4 +1,5 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::{Postgres, QueryBuilder};
 
 use appletheia_application::messaging::PublishDispatchError;
@@ -74,14 +75,24 @@ impl PgReadModelChangeOutboxWriter {
                     .push_bind(outbox.id.value())
                     .push_bind(change.change_id.value())
                     .push_bind(change.source_event_id.value())
-                    .push_bind(DateTime::<Utc>::from(change.changed_at))
+                    .push_bind(change.changed_at.value().to_sqlx())
                     .push_bind(change.change.read_model_ref().read_model_type.value())
                     .push_bind(change.change.read_model_ref().id.value())
-                    .push_bind(outbox.state.published_at().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .published_at()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.attempt_count().value())
-                    .push_bind(next_attempt_after_value)
+                    .push_bind(next_attempt_after_value.to_sqlx())
                     .push_bind(outbox.state.lease_owner().map(|owner| owner.value()))
-                    .push_bind(outbox.state.lease_until().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .lease_until()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(last_error_value)
                     .push_unseparated(")");
             }
@@ -143,10 +154,8 @@ impl PgReadModelChangeOutboxWriter {
                 let change = &outbox.change;
                 let last_error_value = Self::serialize_last_error(outbox)?;
                 let dead_lettered_at_value = match outbox.lifecycle {
-                    OutboxLifecycle::DeadLettered { dead_lettered_at } => {
-                        DateTime::<Utc>::from(dead_lettered_at)
-                    }
-                    OutboxLifecycle::Active => Utc::now(),
+                    OutboxLifecycle::DeadLettered { dead_lettered_at } => dead_lettered_at.value(),
+                    OutboxLifecycle::Active => Timestamp::now(),
                 };
 
                 query_builder.push("(");
@@ -155,16 +164,31 @@ impl PgReadModelChangeOutboxWriter {
                     .push_bind(outbox_id)
                     .push_bind(change.change_id.value())
                     .push_bind(change.source_event_id.value())
-                    .push_bind(DateTime::<Utc>::from(change.changed_at))
+                    .push_bind(change.changed_at.value().to_sqlx())
                     .push_bind(change.change.read_model_ref().read_model_type.value())
                     .push_bind(change.change.read_model_ref().id.value())
-                    .push_bind(outbox.state.published_at().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .published_at()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.attempt_count().value())
-                    .push_bind(outbox.state.next_attempt_after().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .next_attempt_after()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.lease_owner().map(|owner| owner.value()))
-                    .push_bind(outbox.state.lease_until().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .lease_until()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(last_error_value)
-                    .push_bind(dead_lettered_at_value)
+                    .push_bind(dead_lettered_at_value.to_sqlx())
                     .push_unseparated(")");
             }
         }
@@ -353,7 +377,7 @@ mod tests {
             outbox
                 .acquire_lease(
                     owner,
-                    OutboxLeaseDuration::new(chrono::Duration::seconds(30)),
+                    OutboxLeaseDuration::new(jiff::SignedDuration::from_secs(30)),
                 )
                 .unwrap();
         }
@@ -384,8 +408,8 @@ mod tests {
             message: "rejected".into(),
         };
         let retries = OutboxRetryOptions {
-            base_delay: chrono::Duration::zero().into(),
-            max_delay: chrono::Duration::seconds(30).into(),
+            base_delay: jiff::SignedDuration::ZERO.into(),
+            max_delay: jiff::SignedDuration::from_secs(30).into(),
             multiplier: Default::default(),
             max_attempts: Default::default(),
         };

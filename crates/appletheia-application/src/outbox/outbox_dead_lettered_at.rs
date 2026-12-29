@@ -1,16 +1,16 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
-pub struct OutboxDeadLetteredAt(DateTime<Utc>);
+pub struct OutboxDeadLetteredAt(Timestamp);
 
 impl OutboxDeadLetteredAt {
     pub fn now() -> Self {
-        Self(Utc::now())
+        Self(Timestamp::now())
     }
 
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 }
@@ -21,13 +21,13 @@ impl Default for OutboxDeadLetteredAt {
     }
 }
 
-impl From<DateTime<Utc>> for OutboxDeadLetteredAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for OutboxDeadLetteredAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<OutboxDeadLetteredAt> for DateTime<Utc> {
+impl From<OutboxDeadLetteredAt> for Timestamp {
     fn from(value: OutboxDeadLetteredAt) -> Self {
         value.0
     }

@@ -85,7 +85,7 @@ mod tests {
     };
     use appletheia::application::command::CommandOutput;
     use banking_iam_domain::UserId;
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     use super::{CompleteOidcFlowOutput, CompleteOidcFlowReplayOutput};
     use crate::oidc::{OidcCompletionPurpose, OidcCompletionRedirectUri, OidcReturnTo};
@@ -116,7 +116,7 @@ mod tests {
             completion_redirect_uri: completion_redirect_uri.clone(),
             return_to: Some(return_to.clone()),
             auth_token: AuthToken::new(auth_token_secret.to_owned()),
-            auth_token_expires_in: AuthTokenExpiresIn::new(Duration::minutes(5))
+            auth_token_expires_in: AuthTokenExpiresIn::new(SignedDuration::from_mins(5))
                 .expect("auth token expiry should be valid"),
             oidc_tokens: oidc_tokens.clone(),
         };
@@ -124,7 +124,9 @@ mod tests {
             completion_redirect_uri: completion_redirect_uri.clone(),
             return_to: Some(return_to.clone()),
             auth_token_exchange_code: exchange_code,
-            auth_token_exchange_code_expires_at: AuthTokenExchangeCodeExpiresAt::from(Utc::now()),
+            auth_token_exchange_code_expires_at: AuthTokenExchangeCodeExpiresAt::from(
+                Timestamp::now(),
+            ),
         };
         let user_id = UserId::new();
         let identity_linked_output = CompleteOidcFlowOutput::IdentityLinked {

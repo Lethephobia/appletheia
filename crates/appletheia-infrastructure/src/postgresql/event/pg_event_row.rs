@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -24,7 +24,7 @@ pub struct PgEventRow {
     pub aggregate_version: i64,
     pub event_name: String,
     pub payload: serde_json::Value,
-    pub occurred_at: DateTime<Utc>,
+    pub occurred_at: Timestamp,
     pub correlation_id: Uuid,
     pub causation_id: Uuid,
     pub context: serde_json::Value,
@@ -49,7 +49,7 @@ impl PgEventRow {
             aggregate_id,
             aggregate_version,
             payload,
-            EventOccurredAt::from(self.occurred_at),
+            EventOccurredAt::from(self.occurred_at.to_jiff()),
         ))
     }
 
@@ -72,7 +72,7 @@ impl PgEventRow {
         };
 
         let payload = SerializedEventPayload::try_from(self.payload)?;
-        let occurred_at = EventOccurredAt::from(self.occurred_at);
+        let occurred_at = EventOccurredAt::from(self.occurred_at.to_jiff());
 
         let correlation_id = CorrelationId::from(self.correlation_id);
         let causation_message_id = MessageId::from(self.causation_id);

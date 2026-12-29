@@ -1,34 +1,34 @@
 use std::{fmt, fmt::Display};
 
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::AuthTokenIssuedAtError;
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Serialize, Deserialize)]
-pub struct AuthTokenIssuedAt(DateTime<Utc>);
+pub struct AuthTokenIssuedAt(Timestamp);
 
 impl AuthTokenIssuedAt {
     pub fn now() -> Self {
-        Self(Utc::now())
+        Self(Timestamp::now())
     }
 
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 
     pub fn try_to_unix_timestamp_seconds(&self) -> Result<u64, AuthTokenIssuedAtError> {
-        let seconds = self.0.timestamp();
-        u64::try_from(seconds).map_err(|_| AuthTokenIssuedAtError::BeforeUnixEpoch)
+        if self.0 < Timestamp::UNIX_EPOCH {
+            return Err(AuthTokenIssuedAtError::BeforeUnixEpoch);
+        }
+        Ok(self.0.as_second() as u64)
     }
 
     pub fn from_unix_timestamp_seconds(seconds: u64) -> Result<Self, AuthTokenIssuedAtError> {
         let seconds_i64 = i64::try_from(seconds)
             .map_err(|_| AuthTokenIssuedAtError::InvalidUnixTimestampSeconds { seconds })?;
-        let value = Utc
-            .timestamp_opt(seconds_i64, 0)
-            .single()
-            .ok_or(AuthTokenIssuedAtError::InvalidUnixTimestampSeconds { seconds })?;
+        let value = Timestamp::from_second(seconds_i64)
+            .map_err(|_| AuthTokenIssuedAtError::InvalidUnixTimestampSeconds { seconds })?;
         Ok(Self(value))
     }
 }
@@ -39,13 +39,13 @@ impl Default for AuthTokenIssuedAt {
     }
 }
 
-impl From<DateTime<Utc>> for AuthTokenIssuedAt {
-    fn from(value: DateTime<Utc>) -> Self {
+impl From<Timestamp> for AuthTokenIssuedAt {
+    fn from(value: Timestamp) -> Self {
         Self(value)
     }
 }
 
-impl From<AuthTokenIssuedAt> for DateTime<Utc> {
+impl From<AuthTokenIssuedAt> for Timestamp {
     fn from(value: AuthTokenIssuedAt) -> Self {
         value.0
     }
@@ -59,7 +59,7 @@ impl Display for AuthTokenIssuedAt {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{TimeZone, Utc};
+    use jiff::Timestamp;
 
     use super::AuthTokenIssuedAt;
     use crate::authentication::AuthTokenIssuedAtError;
@@ -67,8 +67,8 @@ mod tests {
     #[test]
     fn try_to_unix_timestamp_seconds_returns_seconds_since_epoch() {
         let issued_at = AuthTokenIssuedAt::from(
-            Utc.with_ymd_and_hms(2026, 3, 13, 12, 0, 0)
-                .single()
+            "2026-03-13T12:00:00Z"
+                .parse::<Timestamp>()
                 .expect("valid timestamp"),
         );
 
@@ -82,8 +82,8 @@ mod tests {
     #[test]
     fn try_to_unix_timestamp_seconds_rejects_timestamps_before_epoch() {
         let issued_at = AuthTokenIssuedAt::from(
-            Utc.with_ymd_and_hms(1969, 12, 31, 23, 59, 59)
-                .single()
+            "1969-12-31T23:59:59.999999999Z"
+                .parse::<Timestamp>()
                 .expect("valid timestamp"),
         );
 
@@ -101,8 +101,8 @@ mod tests {
 
         assert_eq!(
             issued_at.value(),
-            Utc.with_ymd_and_hms(2026, 3, 13, 12, 0, 0)
-                .single()
+            "2026-03-13T12:00:00Z"
+                .parse::<Timestamp>()
                 .expect("valid timestamp")
         );
     }

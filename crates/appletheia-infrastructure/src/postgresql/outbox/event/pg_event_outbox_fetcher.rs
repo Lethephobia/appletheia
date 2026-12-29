@@ -1,4 +1,5 @@
-use chrono::Utc;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::Postgres;
 
 use appletheia_application::outbox::{
@@ -32,7 +33,7 @@ impl OutboxFetcher for PgEventOutboxFetcher {
         uow: &mut Self::Uow,
         limit: OutboxBatchSize,
     ) -> Result<Vec<EventOutbox>, OutboxFetcherError> {
-        let now = Utc::now();
+        let now = Timestamp::now();
 
         let transaction = uow.transaction_mut();
 
@@ -74,7 +75,7 @@ impl OutboxFetcher for PgEventOutboxFetcher {
             FOR UPDATE SKIP LOCKED
             "#,
         )
-        .bind(now)
+        .bind(now.to_sqlx())
         .bind(limit.as_i64())
         .fetch_all(transaction.as_mut())
         .await

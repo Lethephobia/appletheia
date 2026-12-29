@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -28,11 +28,11 @@ pub struct PgCommandOutboxRow {
     pub saga_name: Option<String>,
     pub saga_instance_id: Option<Uuid>,
     pub saga_step: Option<serde_json::Value>,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     pub attempt_count: i64,
-    pub next_attempt_after: DateTime<Utc>,
+    pub next_attempt_after: Timestamp,
     pub lease_owner: Option<Uuid>,
-    pub lease_until: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
 }
 
@@ -70,14 +70,18 @@ impl PgCommandOutboxRow {
         };
 
         let attempt_count = OutboxAttemptCount::try_from(self.attempt_count)?;
-        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after);
+        let next_attempt_after = OutboxNextAttemptAt::from(self.next_attempt_after.to_jiff());
 
         let lease_owner = match self.lease_owner {
             Some(owner) => Some(OutboxRelayId::try_from(owner)?),
             None => None,
         };
-        let lease_until = self.lease_until.map(OutboxLeaseExpiresAt::from);
-        let published_at = self.published_at.map(OutboxPublishedAt::from);
+        let lease_until = self
+            .lease_until
+            .map(|value| OutboxLeaseExpiresAt::from(value.to_jiff()));
+        let published_at = self
+            .published_at
+            .map(|value| OutboxPublishedAt::from(value.to_jiff()));
 
         let last_error = match self.last_error {
             Some(value) => Some(serde_json::from_value::<PublishDispatchError>(value)?),

@@ -11,7 +11,7 @@ appletheia = { workspace = true, features = ["application"] }
 banking-settlement = { path = "../../../../onchain/solana/programs/banking-settlement", features = ["no-entrypoint"] }
 banking-ledger-application = { workspace = true }
 banking-ledger-domain = { workspace = true }
-chrono = { workspace = true }
+jiff = { workspace = true }
 solana-client = "4.4.0"
 solana-commitment-config = "3.1.1"
 solana-keypair = "4.0.0"

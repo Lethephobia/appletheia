@@ -9,7 +9,7 @@ use banking_iam_domain::{
     OrganizationOwner, OrganizationPictureRef, OrganizationPictureUrl, OrganizationStatus,
     OrganizationWebsiteUrl, UserId,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::{Timestamp, ToSqlx};
 use serde_json::Value;
 use sqlx::{FromRow, Postgres, QueryBuilder};
 use url::Url;
@@ -23,7 +23,7 @@ pub(super) struct PgOrganizationRow {
     #[sqlx(try_from = "Uuid")]
     id: OrganizationId,
     status: String,
-    created_at: DateTime<Utc>,
+    created_at: Timestamp,
     #[sqlx(try_from = "Uuid")]
     owner_user_id: UserId,
     handle: String,
@@ -62,7 +62,7 @@ impl PgOrganizationRow {
         Ok(OrganizationReadModel {
             id: self.id,
             status,
-            created_at: self.created_at.into(),
+            created_at: self.created_at.to_jiff().into(),
             owner: OrganizationOwner::User(self.owner_user_id),
             handle: OrganizationHandle::try_from(self.handle)?,
             display_name: OrganizationDisplayName::try_from(self.display_name)?,
@@ -121,7 +121,7 @@ impl PgWindowRow for PgOrganizationRow {
                     .push("(created_at, id)")
                     .push(operator)
                     .push("(")
-                    .push_bind(created_at.value())
+                    .push_bind(created_at.value().to_sqlx())
                     .push(", ")
                     .push_bind(organization_id.value())
                     .push(")");
@@ -138,7 +138,7 @@ impl PgWindowRow for PgOrganizationRow {
                 created_at,
                 organization_id,
                 ..
-            } => (self.created_at, self.id).cmp(&(created_at.value(), organization_id)),
+            } => (self.created_at.to_jiff(), self.id).cmp(&(created_at.value(), organization_id)),
         }
     }
 }

@@ -1,6 +1,7 @@
 use appletheia_application::outbox::command_failure::CommandFailureOutbox;
 use appletheia_application::outbox::{OutboxBatchSize, OutboxFetcher, OutboxFetcherError};
-use chrono::Utc;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::Postgres;
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
@@ -45,7 +46,7 @@ impl OutboxFetcher for PgCommandFailureOutboxFetcher {
             FOR UPDATE SKIP LOCKED
             "#,
         )
-        .bind(Utc::now())
+        .bind(Timestamp::now().to_sqlx())
         .bind(limit.as_i64())
         .fetch_all(uow.transaction_mut().as_mut())
         .await

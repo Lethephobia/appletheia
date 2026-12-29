@@ -40,7 +40,7 @@ impl ReadModelWindowCursor for OrganizationListCursor {
 
 #[cfg(test)]
 mod tests {
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use serde_json::json;
 
     use super::*;
@@ -73,7 +73,7 @@ mod tests {
     #[test]
     fn created_at_cursor_preserves_its_timestamp_and_id_when_encoded() {
         let organization_id = OrganizationId::new();
-        let created_at = DateTime::from_timestamp(0, 123_456_000).unwrap().into();
+        let created_at = Timestamp::new(0, 123_456_000).unwrap().into();
         let direction = ReadModelWindowSortDirection::Asc;
         let cursor = OrganizationListCursor::CreatedAt {
             created_at,

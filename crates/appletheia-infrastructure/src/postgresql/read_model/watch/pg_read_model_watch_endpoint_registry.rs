@@ -2,7 +2,8 @@ use appletheia_application::read_model::watch::{
     ReadModelWatchEndpointId, ReadModelWatchEndpointLeaseExpiresAt, ReadModelWatchEndpointRegistry,
     ReadModelWatchEndpointRegistryError,
 };
-use chrono::Utc;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
 
@@ -36,7 +37,7 @@ impl ReadModelWatchEndpointRegistry for PgReadModelWatchEndpointRegistry {
             "#,
         )
         .bind(endpoint_id.value())
-        .bind(lease_until.value())
+        .bind(lease_until.value().to_sqlx())
         .execute(uow.transaction_mut().as_mut())
         .await
         .map_err(|source| ReadModelWatchEndpointRegistryError::Backend(Box::new(source)))?;
@@ -66,8 +67,10 @@ impl ReadModelWatchEndpointRegistry for PgReadModelWatchEndpointRegistry {
                 PgReadModelWatchEndpointRegistryError::EndpointInactive,
             ))
         })?;
-        let now = Utc::now();
-        if ReadModelWatchEndpointLeaseExpiresAt::from(endpoint.lease_until).is_expired_at(now) {
+        let now = Timestamp::now();
+        if ReadModelWatchEndpointLeaseExpiresAt::from(endpoint.lease_until.to_jiff())
+            .is_expired_at(now)
+        {
             return Err(ReadModelWatchEndpointRegistryError::Backend(Box::new(
                 PgReadModelWatchEndpointRegistryError::EndpointInactive,
             )));
@@ -80,7 +83,7 @@ impl ReadModelWatchEndpointRegistry for PgReadModelWatchEndpointRegistry {
             "#,
         )
         .bind(endpoint_id.value())
-        .bind(lease_until.value())
+        .bind(lease_until.value().to_sqlx())
         .execute(uow.transaction_mut().as_mut())
         .await
         .map_err(|source| ReadModelWatchEndpointRegistryError::Backend(Box::new(source)))?;
@@ -114,7 +117,7 @@ mod tests {
         },
         unit_of_work::{UnitOfWork, UnitOfWorkFactory},
     };
-    use chrono::{DateTime, Duration};
+    use jiff::{SignedDuration, Timestamp};
     use sqlx::PgPool;
 
     #[sqlx::test(migrations = "migrations/postgresql")]
@@ -123,7 +126,9 @@ mod tests {
         let registry = PgReadModelWatchEndpointRegistry::new();
         let factory = PgUnitOfWorkFactory::new(pool.clone());
         let endpoint = ReadModelWatchEndpointId::new();
-        let lease = ReadModelWatchEndpointLeaseExpiresAt::from(Utc::now() + Duration::hours(1));
+        let lease = ReadModelWatchEndpointLeaseExpiresAt::from(
+            Timestamp::now() + SignedDuration::from_hours(1),
+        );
         let mut rolled_back = factory.begin().await.unwrap();
         registry
             .register_endpoint(&mut rolled_back, endpoint, lease)
@@ -211,7 +216,9 @@ mod tests {
         let registry = PgReadModelWatchEndpointRegistry::new();
         let factory = PgUnitOfWorkFactory::new(pool.clone());
         let endpoint = ReadModelWatchEndpointId::new();
-        let lease = ReadModelWatchEndpointLeaseExpiresAt::from(Utc::now() + Duration::hours(1));
+        let lease = ReadModelWatchEndpointLeaseExpiresAt::from(
+            Timestamp::now() + SignedDuration::from_hours(1),
+        );
         let mut uow = factory.begin().await.unwrap();
         registry
             .register_endpoint(&mut uow, endpoint, lease)
@@ -237,7 +244,9 @@ mod tests {
             .execute(extension.transaction_mut().as_mut())
             .await
             .unwrap();
-        let longer = ReadModelWatchEndpointLeaseExpiresAt::from(lease.value() + Duration::hours(1));
+        let longer = ReadModelWatchEndpointLeaseExpiresAt::from(
+            lease.value() + SignedDuration::from_hours(1),
+        );
         registry
             .extend_endpoint_lease(&mut extension, endpoint, longer)
             .await
@@ -248,14 +257,17 @@ mod tests {
             .unwrap();
         extension.commit().await.unwrap();
         holding.commit().await.unwrap();
-        let stored: DateTime<Utc> = sqlx::query_scalar(
+        let stored: jiff_sqlx::Timestamp = sqlx::query_scalar(
             "SELECT lease_until FROM read_model_watch_endpoints WHERE endpoint_id = $1",
         )
         .bind(endpoint.value())
         .fetch_one(&pool)
         .await
         .unwrap();
-        assert_eq!(stored.timestamp_micros(), longer.value().timestamp_micros());
+        assert_eq!(
+            stored.to_jiff().as_microsecond(),
+            longer.value().as_microsecond()
+        );
 
         let mut expired = factory.begin().await.unwrap();
         let expired_id = ReadModelWatchEndpointId::new();
@@ -263,7 +275,9 @@ mod tests {
             .register_endpoint(
                 &mut expired,
                 expired_id,
-                ReadModelWatchEndpointLeaseExpiresAt::from(Utc::now() - Duration::hours(1)),
+                ReadModelWatchEndpointLeaseExpiresAt::from(
+                    Timestamp::now() - SignedDuration::from_hours(1),
+                ),
             )
             .await
             .unwrap();

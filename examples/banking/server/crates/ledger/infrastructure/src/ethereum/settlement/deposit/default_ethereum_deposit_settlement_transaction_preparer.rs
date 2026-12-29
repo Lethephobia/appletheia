@@ -10,7 +10,7 @@ use banking_ledger_application::settlement::{
     EvmTransactionRequest,
 };
 use banking_ledger_domain::onchain::{EvmChainId, TokenDecimals};
-use chrono::Utc;
+use jiff::Timestamp;
 
 use super::{
     DefaultEthereumDepositSettlementTransactionPreparerConfig,
@@ -80,10 +80,10 @@ impl EthereumDepositSettlementTransactionPreparer
             )
             .map_err(|_| EthereumDepositSettlementTransactionPreparerError::InvalidAmount)?;
         let amount = U256::from(token_amount.value());
-        let current_date_time = Utc::now();
+        let current_date_time = Timestamp::now();
         let operator_signature_expires_at = current_date_time
-            .checked_add_signed(self.config.operator_signature_ttl)
-            .ok_or_else(|| {
+            .checked_add(self.config.operator_signature_ttl)
+            .map_err(|_| {
                 EthereumDepositSettlementTransactionPreparerError::Backend(Box::new(
                     DefaultEthereumDepositSettlementTransactionPreparerError::DeadlineOverflow,
                 ))
@@ -93,7 +93,7 @@ impl EthereumDepositSettlementTransactionPreparer
                 DefaultEthereumDepositSettlementTransactionPreparerError::InvalidOperatorSignatureTtl,
             )));
         }
-        let operator_signature_deadline = u64::try_from(operator_signature_expires_at.timestamp())
+        let operator_signature_deadline = u64::try_from(operator_signature_expires_at.as_second())
             .map_err(|_| {
                 EthereumDepositSettlementTransactionPreparerError::Backend(Box::new(
                     DefaultEthereumDepositSettlementTransactionPreparerError::DeadlineBeforeUnixEpoch,

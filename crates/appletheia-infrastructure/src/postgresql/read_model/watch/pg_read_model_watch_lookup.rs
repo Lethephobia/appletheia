@@ -6,7 +6,8 @@ use appletheia_application::read_model::{
         ReadModelWatchPageSize,
     },
 };
-use chrono::Utc;
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::{Postgres, QueryBuilder};
 use uuid::Uuid;
 
@@ -31,7 +32,7 @@ impl ReadModelWatchLookup for PgReadModelWatchLookup {
         cursor: Option<ReadModelWatchEndpointId>,
         limit: ReadModelWatchEndpointPageSize,
     ) -> Result<ReadModelWatchEndpointPage, ReadModelWatchLookupError> {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut query_builder = QueryBuilder::<Postgres>::new(
             r#"
             SELECT DISTINCT endpoint.endpoint_id
@@ -45,7 +46,7 @@ impl ReadModelWatchLookup for PgReadModelWatchLookup {
             .push(" AND target.read_model_id = ")
             .push_bind(target.id.value())
             .push(" AND endpoint.lease_until > ")
-            .push_bind(now);
+            .push_bind(now.to_sqlx());
 
         if let Some(cursor) = cursor {
             query_builder
@@ -82,7 +83,7 @@ impl ReadModelWatchLookup for PgReadModelWatchLookup {
         cursor: Option<ReadModelWatchId>,
         limit: ReadModelWatchPageSize,
     ) -> Result<ReadModelWatchPage, ReadModelWatchLookupError> {
-        let now = Utc::now();
+        let now = Timestamp::now();
         let mut query_builder = QueryBuilder::<Postgres>::new(
             r#"
             SELECT DISTINCT watch.watch_id
@@ -96,7 +97,7 @@ impl ReadModelWatchLookup for PgReadModelWatchLookup {
             .push(" AND target.read_model_id = ")
             .push_bind(target.id.value())
             .push(" AND endpoint.lease_until > ")
-            .push_bind(now);
+            .push_bind(now.to_sqlx());
 
         query_builder
             .push(" AND endpoint.endpoint_id = ")
@@ -137,7 +138,7 @@ mod tests {
 
     use appletheia_application::read_model::{ReadModelId, ReadModelTypeOwned};
     use appletheia_application::unit_of_work::{UnitOfWork, UnitOfWorkFactory};
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use sqlx::PgPool;
 
     use crate::postgresql::unit_of_work::PgUnitOfWorkFactory;
@@ -165,17 +166,17 @@ mod tests {
             ReadModelWatchId::new(),
         ];
         watches.sort();
-        let active_until = Utc::now() + Duration::hours(1);
-        let expired_until = Utc::now() - Duration::hours(1);
+        let active_until = Timestamp::now() + SignedDuration::from_hours(1);
+        let expired_until = Timestamp::now() - SignedDuration::from_hours(1);
         for (index, endpoint) in endpoints.iter().enumerate() {
             sqlx::query(
                 "INSERT INTO read_model_watch_endpoints (endpoint_id, lease_until) VALUES ($1, $2)",
             )
             .bind(endpoint.value())
             .bind(if index == 2 {
-                expired_until
+                expired_until.to_sqlx()
             } else {
-                active_until
+                active_until.to_sqlx()
             })
             .execute(&pool)
             .await

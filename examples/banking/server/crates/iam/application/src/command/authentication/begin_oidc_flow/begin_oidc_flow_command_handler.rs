@@ -147,7 +147,7 @@ mod tests {
         CorrelationId, MessageId, Principal, RequestContext,
     };
     use appletheia::application::unit_of_work::{UnitOfWork, UnitOfWorkError};
-    use chrono::Utc;
+    use jiff::Timestamp;
     use url::Url;
     use uuid::Uuid;
 
@@ -276,7 +276,7 @@ mod tests {
                     .expect("authorization URL should be valid"),
             ),
             state: OidcState::new(),
-            expires_at: OidcLoginAttemptExpiresAt::from(Utc::now()),
+            expires_at: OidcLoginAttemptExpiresAt::from(Timestamp::now()),
         }
     }
 

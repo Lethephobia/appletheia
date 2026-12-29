@@ -2,6 +2,7 @@ use crate::http::cache::{
     HttpResourceCacheEntry, HttpResourceCacheStore, HttpResourceCacheStoreError,
     HttpResourceCacheUrl,
 };
+use jiff_sqlx::ToSqlx;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -62,7 +63,9 @@ impl HttpResourceCacheStore for PgHttpResourceCacheStore {
         let data_value = entry.data().value();
         let fetched_at_value = entry.fetched_at().value();
         let expires_at_value = entry.expires_at().value();
-        let last_modified_at_value = entry.last_modified_at().map(|value| value.value());
+        let last_modified_at_value = entry
+            .last_modified_at()
+            .map(|timestamp| timestamp.value().to_sqlx());
         let entity_tag_value = entry.entity_tag().map(|value| value.value());
 
         sqlx::query(
@@ -96,8 +99,8 @@ impl HttpResourceCacheStore for PgHttpResourceCacheStore {
         .bind(id_value)
         .bind(url_value)
         .bind(data_value)
-        .bind(fetched_at_value)
-        .bind(expires_at_value)
+        .bind(fetched_at_value.to_sqlx())
+        .bind(expires_at_value.to_sqlx())
         .bind(last_modified_at_value)
         .bind(entity_tag_value)
         .execute(&self.pool)

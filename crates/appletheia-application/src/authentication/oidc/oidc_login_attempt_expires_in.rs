@@ -1,14 +1,14 @@
-use chrono::Duration;
+use jiff::SignedDuration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OidcLoginAttemptExpiresIn(Duration);
+pub struct OidcLoginAttemptExpiresIn(SignedDuration);
 
 impl OidcLoginAttemptExpiresIn {
-    pub fn new(value: Duration) -> Self {
+    pub fn new(value: SignedDuration) -> Self {
         Self(value)
     }
 
-    pub fn value(&self) -> Duration {
+    pub fn value(&self) -> SignedDuration {
         self.0
     }
 }

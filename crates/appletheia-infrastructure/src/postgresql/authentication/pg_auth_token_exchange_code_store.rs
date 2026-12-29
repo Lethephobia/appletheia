@@ -2,7 +2,7 @@ use appletheia_application::authentication::{
     AuthTokenExchangeCodeHash, AuthTokenExchangeCodeRecord, AuthTokenExchangeCodeStore,
     AuthTokenExchangeCodeStoreError,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 
 use crate::postgresql::PgUnitOfWork;
 
@@ -70,9 +70,13 @@ impl AuthTokenExchangeCodeStore for PgAuthTokenExchangeCodeStore {
                 .map(|value| value.value().to_owned()),
         )
         .bind(record.encrypted_grant().as_bytes())
-        .bind(record.created_at().value())
-        .bind(record.expires_at().value())
-        .bind(record.consumed_at().map(|value| value.value()))
+        .bind(record.created_at().value().to_sqlx())
+        .bind(record.expires_at().value().to_sqlx())
+        .bind(
+            record
+                .consumed_at()
+                .map(|timestamp| timestamp.value().to_sqlx()),
+        )
         .execute(transaction.as_mut())
         .await
         .map_err(|source| AuthTokenExchangeCodeStoreError::Backend(Box::new(source)))?;
@@ -114,7 +118,7 @@ impl AuthTokenExchangeCodeStore for PgAuthTokenExchangeCodeStore {
             return Err(AuthTokenExchangeCodeStoreError::AlreadyConsumed);
         }
 
-        let now: DateTime<Utc> = sqlx::query_scalar(
+        let now: jiff_sqlx::Timestamp = sqlx::query_scalar(
             r#"
             SELECT now()
             "#,
@@ -127,7 +131,7 @@ impl AuthTokenExchangeCodeStore for PgAuthTokenExchangeCodeStore {
             return Err(AuthTokenExchangeCodeStoreError::Expired);
         }
 
-        let consumed_at: DateTime<Utc> = sqlx::query_scalar(
+        let consumed_at: jiff_sqlx::Timestamp = sqlx::query_scalar(
             r#"
             UPDATE auth_token_exchange_codes
                SET consumed_at = now()

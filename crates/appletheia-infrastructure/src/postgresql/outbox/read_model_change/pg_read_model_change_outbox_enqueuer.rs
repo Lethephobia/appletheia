@@ -3,7 +3,7 @@ use appletheia_application::outbox::read_model_change::{
     ReadModelChangeOutboxEnqueueError, ReadModelChangeOutboxEnqueuer, ReadModelChangeOutboxId,
 };
 use appletheia_application::read_model::ReadModelChangeEnvelope;
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 
 pub struct PgReadModelChangeOutboxEnqueuer;
 
@@ -31,7 +31,7 @@ impl ReadModelChangeOutboxEnqueuer for PgReadModelChangeOutboxEnqueuer {
             .bind(ReadModelChangeOutboxId::new().value())
             .bind(change.change_id.value())
             .bind(change.source_event_id.value())
-            .bind(DateTime::<Utc>::from(change.changed_at))
+            .bind(change.changed_at.value().to_sqlx())
             .bind(change.change.read_model_ref().read_model_type.value())
             .bind(change.change.read_model_ref().id.value())
             .execute(uow.transaction_mut().as_mut()).await

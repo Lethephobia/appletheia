@@ -1,28 +1,31 @@
-use chrono::{DateTime, Utc};
 use httpdate::parse_http_date;
+use jiff::{SignedDuration, Timestamp};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct HttpResourceExpiresAt(DateTime<Utc>);
+pub struct HttpResourceExpiresAt(Timestamp);
 
 impl HttpResourceExpiresAt {
-    pub fn new(value: DateTime<Utc>) -> Self {
+    pub fn new(value: Timestamp) -> Self {
         Self(value)
     }
 
     pub fn from_cache_headers(
-        now: DateTime<Utc>,
+        now: Timestamp,
         cache_control: Option<&str>,
         expires: Option<&str>,
     ) -> Option<Self> {
         if let Some(cache_control) = cache_control
             && let Some(max_age_seconds) = Self::parse_cache_control_max_age_seconds(cache_control)
         {
-            return Some(Self::new(now + chrono::Duration::seconds(max_age_seconds)));
+            return Some(Self::new(
+                now.checked_add(SignedDuration::from_secs(max_age_seconds))
+                    .ok()?,
+            ));
         }
 
         let expires = expires?;
         let system_time = parse_http_date(expires).ok()?;
-        Some(Self::new(DateTime::<Utc>::from(system_time)))
+        Some(Self::new(Timestamp::try_from(system_time).ok()?))
     }
 
     fn parse_cache_control_max_age_seconds(value: &str) -> Option<i64> {
@@ -40,7 +43,7 @@ impl HttpResourceExpiresAt {
         None
     }
 
-    pub fn value(&self) -> DateTime<Utc> {
+    pub fn value(&self) -> Timestamp {
         self.0
     }
 }

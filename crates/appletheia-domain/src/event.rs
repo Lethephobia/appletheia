@@ -83,7 +83,7 @@ impl<I: AggregateId, P: EventPayload> Event<I, P> {
 
 #[cfg(test)]
 mod tests {
-    use chrono::Utc;
+    use jiff::Timestamp;
     use serde::{Deserialize, Serialize};
     use thiserror::Error;
     use uuid::{Uuid, Version};
@@ -157,11 +157,11 @@ mod tests {
             CounterId::try_from_uuid(Uuid::now_v7()).expect("valid uuid should be accepted");
         let aggregate_version = AggregateVersion::try_from(3).expect("version should be valid");
         let payload = CounterEventPayload::Incremented { amount: 2 };
-        let before = Utc::now();
+        let before = Timestamp::now();
 
         let event = Event::new(aggregate_id, aggregate_version, payload.clone());
 
-        let after = Utc::now();
+        let after = Timestamp::now();
         assert_eq!(event.id().value().get_version(), Some(Version::SortRand));
         assert_eq!(event.aggregate_id(), aggregate_id);
         assert_eq!(event.aggregate_version(), aggregate_version);
@@ -177,7 +177,7 @@ mod tests {
             CounterId::try_from_uuid(Uuid::now_v7()).expect("valid uuid should be accepted");
         let aggregate_version = AggregateVersion::try_from(7).expect("version should be valid");
         let payload = CounterEventPayload::Opened;
-        let occurred_at = EventOccurredAt::from(Utc::now());
+        let occurred_at = EventOccurredAt::from(Timestamp::now());
 
         let event = Event::from_persisted(
             id,

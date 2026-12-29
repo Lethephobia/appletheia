@@ -5,7 +5,7 @@ use appletheia_application::read_model::{
         ReadModelWatchId, ReadModelWatchRegistry, ReadModelWatchRegistryError,
     },
 };
-use chrono::Utc;
+use jiff::Timestamp;
 use sqlx::{Postgres, QueryBuilder};
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
@@ -47,8 +47,10 @@ impl PgReadModelWatchRegistry {
         .fetch_optional(uow.transaction_mut().as_mut())
         .await?
         .ok_or(PgReadModelWatchRegistryError::EndpointInactive)?;
-        let now = Utc::now();
-        if ReadModelWatchEndpointLeaseExpiresAt::from(endpoint.lease_until).is_expired_at(now) {
+        let now = Timestamp::now();
+        if ReadModelWatchEndpointLeaseExpiresAt::from(endpoint.lease_until.to_jiff())
+            .is_expired_at(now)
+        {
             return Err(PgReadModelWatchRegistryError::EndpointInactive);
         }
         Ok(())
@@ -87,8 +89,10 @@ impl PgReadModelWatchRegistry {
         .fetch_optional(uow.transaction_mut().as_mut())
         .await?
         .ok_or(PgReadModelWatchRegistryError::EndpointInactive)?;
-        let now = Utc::now();
-        if ReadModelWatchEndpointLeaseExpiresAt::from(endpoint.lease_until).is_expired_at(now) {
+        let now = Timestamp::now();
+        if ReadModelWatchEndpointLeaseExpiresAt::from(endpoint.lease_until.to_jiff())
+            .is_expired_at(now)
+        {
             return Err(PgReadModelWatchRegistryError::EndpointInactive);
         }
         Ok(row)

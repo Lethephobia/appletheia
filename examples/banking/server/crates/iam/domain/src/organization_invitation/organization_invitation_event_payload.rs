@@ -33,13 +33,15 @@ pub enum OrganizationInvitationEventPayload {
 #[cfg(test)]
 mod tests {
     use appletheia::domain::EventPayload;
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     use super::{OrganizationInvitationEventPayload, OrganizationInvitationIssuer};
     use crate::{OrganizationId, UserId};
 
     fn expires_at() -> super::OrganizationInvitationExpiresAt {
-        super::OrganizationInvitationExpiresAt::from(Utc::now() + Duration::minutes(10))
+        super::OrganizationInvitationExpiresAt::from(
+            Timestamp::now() + SignedDuration::from_mins(10),
+        )
     }
 
     #[test]

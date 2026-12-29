@@ -10,7 +10,7 @@ repository = "https://github.com/Lethephobia/appletheia"
 keywords = ["appletheia", "ddd", "event-sourcing", "cqrs"]
 
 [dependencies]
-chrono = { workspace = true, features = ["serde"] }
+jiff = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

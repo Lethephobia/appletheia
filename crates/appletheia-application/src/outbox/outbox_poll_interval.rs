@@ -1,16 +1,16 @@
-use chrono::Duration;
+use jiff::SignedDuration;
 
 use super::{OutboxPollBackoffMultiplier, OutboxPollJitterRatio};
 
 #[derive(Copy, Clone, Debug, PartialEq)]
-pub struct OutboxPollInterval(Duration);
+pub struct OutboxPollInterval(SignedDuration);
 
 impl OutboxPollInterval {
-    pub fn new(value: Duration) -> Self {
+    pub fn new(value: SignedDuration) -> Self {
         Self(value)
     }
 
-    pub fn value(&self) -> Duration {
+    pub fn value(&self) -> SignedDuration {
         self.0
     }
 
@@ -21,8 +21,8 @@ impl OutboxPollInterval {
         max: OutboxPollInterval,
     ) -> Self {
         let current = self.value();
-        let mut next_ms = current.num_milliseconds() as f64;
-        let max_ms = max.value().num_milliseconds() as f64;
+        let mut next_ms = current.as_millis() as f64;
+        let max_ms = max.value().as_millis() as f64;
 
         let m = multiplier.value();
         next_ms = (next_ms * m).max(0.0);
@@ -38,19 +38,19 @@ impl OutboxPollInterval {
         }
 
         let clamped_ms = next_ms.round() as i64;
-        let next_duration = Duration::milliseconds(clamped_ms.max(0));
+        let next_duration = SignedDuration::from_millis(clamped_ms.max(0));
 
         OutboxPollInterval::new(next_duration)
     }
 }
 
-impl From<Duration> for OutboxPollInterval {
-    fn from(value: Duration) -> Self {
+impl From<SignedDuration> for OutboxPollInterval {
+    fn from(value: SignedDuration) -> Self {
         OutboxPollInterval::new(value)
     }
 }
 
-impl From<OutboxPollInterval> for Duration {
+impl From<OutboxPollInterval> for SignedDuration {
     fn from(value: OutboxPollInterval) -> Self {
         value.value()
     }

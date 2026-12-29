@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff_sqlx::Timestamp;
 use sqlx::FromRow;
 use uuid::Uuid;
 
@@ -17,22 +17,22 @@ pub struct PgEventOutboxDeadLetterRow {
     pub aggregate_version: i64,
     pub event_name: String,
     pub payload: serde_json::Value,
-    pub occurred_at: DateTime<Utc>,
+    pub occurred_at: Timestamp,
     pub correlation_id: Uuid,
     pub causation_id: Uuid,
     pub context: serde_json::Value,
-    pub published_at: Option<DateTime<Utc>>,
+    pub published_at: Option<Timestamp>,
     pub attempt_count: i64,
-    pub next_attempt_after: DateTime<Utc>,
+    pub next_attempt_after: Timestamp,
     pub lease_owner: Option<Uuid>,
-    pub lease_until: Option<DateTime<Utc>>,
+    pub lease_until: Option<Timestamp>,
     pub last_error: Option<serde_json::Value>,
-    pub dead_lettered_at: DateTime<Utc>,
+    pub dead_lettered_at: Timestamp,
 }
 
 impl PgEventOutboxDeadLetterRow {
     pub fn try_into_outbox(self) -> Result<EventOutbox, PgEventOutboxDeadLetterRowError> {
-        let dead_lettered_at = OutboxDeadLetteredAt::from(self.dead_lettered_at);
+        let dead_lettered_at = OutboxDeadLetteredAt::from(self.dead_lettered_at.to_jiff());
 
         let outbox_row = PgEventOutboxRow {
             id: self.event_outbox_id,

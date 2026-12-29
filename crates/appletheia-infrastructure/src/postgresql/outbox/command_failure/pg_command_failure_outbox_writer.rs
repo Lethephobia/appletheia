@@ -2,7 +2,8 @@ use appletheia_application::command::CommandTerminalReason;
 use appletheia_application::messaging::PublishDispatchError;
 use appletheia_application::outbox::command_failure::CommandFailureOutbox;
 use appletheia_application::outbox::{OutboxLifecycle, OutboxWriter, OutboxWriterError};
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::{Postgres, QueryBuilder};
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
@@ -74,18 +75,29 @@ impl PgCommandFailureOutboxWriter {
                 .push_bind(i64::from(failure.attempt_count.value()))
                 .push_bind(failure.correlation_id.value())
                 .push_bind(failure.causation_id.value())
-                .push_bind(DateTime::<Utc>::from(failure.failed_at))
-                .push_bind(outbox.state.published_at().map(DateTime::<Utc>::from))
+                .push_bind(failure.failed_at.value().to_sqlx())
+                .push_bind(
+                    outbox
+                        .state
+                        .published_at()
+                        .map(|timestamp| timestamp.value().to_sqlx()),
+                )
                 .push_bind(outbox.state.attempt_count().value())
                 .push_bind(
                     outbox
                         .state
                         .next_attempt_after()
                         .unwrap_or_default()
-                        .value(),
+                        .value()
+                        .to_sqlx(),
                 )
                 .push_bind(outbox.state.lease_owner().map(|owner| owner.value()))
-                .push_bind(outbox.state.lease_until().map(DateTime::<Utc>::from))
+                .push_bind(
+                    outbox
+                        .state
+                        .lease_until()
+                        .map(|timestamp| timestamp.value().to_sqlx()),
+                )
                 .push_bind(last_error);
         });
         query_builder.push(
@@ -114,10 +126,8 @@ impl PgCommandFailureOutboxWriter {
         let mut prepared = Vec::with_capacity(outboxes.len());
         for outbox in outboxes {
             let dead_lettered_at = match outbox.lifecycle {
-                OutboxLifecycle::DeadLettered { dead_lettered_at } => {
-                    DateTime::<Utc>::from(dead_lettered_at)
-                }
-                OutboxLifecycle::Active => Utc::now(),
+                OutboxLifecycle::DeadLettered { dead_lettered_at } => dead_lettered_at.value(),
+                OutboxLifecycle::Active => Timestamp::now(),
             };
             prepared.push((
                 *outbox,
@@ -156,20 +166,31 @@ impl PgCommandFailureOutboxWriter {
                     .push_bind(i64::from(failure.attempt_count.value()))
                     .push_bind(failure.correlation_id.value())
                     .push_bind(failure.causation_id.value())
-                    .push_bind(DateTime::<Utc>::from(failure.failed_at))
-                    .push_bind(outbox.state.published_at().map(DateTime::<Utc>::from))
+                    .push_bind(failure.failed_at.value().to_sqlx())
+                    .push_bind(
+                        outbox
+                            .state
+                            .published_at()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.attempt_count().value())
                     .push_bind(
                         outbox
                             .state
                             .next_attempt_after()
                             .unwrap_or_default()
-                            .value(),
+                            .value()
+                            .to_sqlx(),
                     )
                     .push_bind(outbox.state.lease_owner().map(|owner| owner.value()))
-                    .push_bind(outbox.state.lease_until().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .lease_until()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(last_error)
-                    .push_bind(dead_lettered_at);
+                    .push_bind(dead_lettered_at.to_sqlx());
             },
         );
         query_builder
@@ -307,7 +328,7 @@ mod tests {
             correlation_id: CorrelationId::from(Uuid::now_v7()),
             causation_id: CausationId::from(message_id),
             // PostgreSQL stores timestamps at microsecond precision.
-            failed_at: DateTime::from_timestamp(1_700_000_000, 0).unwrap().into(),
+            failed_at: Timestamp::new(1_700_000_000, 0).unwrap().into(),
         };
         let factory = PgUnitOfWorkFactory::new(pool);
         let mut uow = factory.begin().await.unwrap();
@@ -331,8 +352,8 @@ mod tests {
                     message: "delivery failed".to_owned(),
                 },
                 &OutboxRetryOptions {
-                    base_delay: OutboxRetryDelay::new(chrono::Duration::seconds(1)),
-                    max_delay: OutboxRetryDelay::new(chrono::Duration::seconds(30)),
+                    base_delay: OutboxRetryDelay::new(jiff::SignedDuration::from_secs(1)),
+                    max_delay: OutboxRetryDelay::new(jiff::SignedDuration::from_secs(30)),
                     multiplier: Default::default(),
                     max_attempts: OutboxMaxAttempts::default(),
                 },

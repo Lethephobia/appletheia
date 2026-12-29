@@ -6,6 +6,7 @@ use banking_iam_application::{
     UserIdentityReadModelId, UserProjectionStore, UserProjectionStoreError,
 };
 use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureRef, UserStatus, Username};
+use jiff_sqlx::ToSqlx;
 
 pub struct PgUserProjectionStore;
 
@@ -32,7 +33,7 @@ impl UserProjectionStore for PgUserProjectionStore {
         sqlx::query("INSERT INTO users (id, status, created_at) VALUES ($1, $2, $3)")
             .bind(user_id.value())
             .bind(Self::status_value(status))
-            .bind(created_at.value())
+            .bind(created_at.value().to_sqlx())
             .execute(&mut **uow.transaction_mut())
             .await
             .map_err(|source| UserProjectionStoreError::Persistence(Box::new(source)))?;

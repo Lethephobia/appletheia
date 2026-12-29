@@ -76,7 +76,7 @@ impl ObjectUploadSigner for CloudStorageObjectUploadSigner {
         let expires_in = request
             .expires_in()
             .value()
-            .to_std()
+            .try_into()
             .map_err(CloudStorageObjectUploadSignerError::InvalidExpiration)
             .map_err(|error| ObjectUploadSignerError::Backend(Box::new(error)))?;
         let headers = Self::headers_for_request(&request)

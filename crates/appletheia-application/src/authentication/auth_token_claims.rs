@@ -68,7 +68,7 @@ impl AuthTokenClaims {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
     use uuid::Uuid;
 
     use super::AuthTokenClaims;
@@ -102,21 +102,22 @@ mod tests {
 
     #[test]
     fn expires_in_returns_duration_between_issued_at_and_expires_at() {
-        let issued_at = AuthTokenIssuedAt::from(Utc::now());
-        let expires_at = AuthTokenExpiresAt::from(issued_at.value() + Duration::minutes(15));
+        let issued_at = AuthTokenIssuedAt::from(Timestamp::now());
+        let expires_at =
+            AuthTokenExpiresAt::from(issued_at.value() + SignedDuration::from_mins(15));
         let claims = claims(issued_at, expires_at);
 
         let expires_in = claims.expires_in().expect("expires_in should be valid");
 
         assert_eq!(
             expires_in,
-            AuthTokenExpiresIn::new(Duration::minutes(15)).expect("positive duration"),
+            AuthTokenExpiresIn::new(SignedDuration::from_mins(15)).expect("positive duration"),
         );
     }
 
     #[test]
     fn expires_in_returns_error_when_expires_at_is_not_after_issued_at() {
-        let issued_at = AuthTokenIssuedAt::from(Utc::now());
+        let issued_at = AuthTokenIssuedAt::from(Timestamp::now());
         let expires_at = AuthTokenExpiresAt::from(issued_at.value());
         let claims = claims(issued_at, expires_at);
 

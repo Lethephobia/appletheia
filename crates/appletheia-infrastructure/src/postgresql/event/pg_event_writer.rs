@@ -3,7 +3,7 @@ use appletheia_application::{
     request_context::RequestContext,
 };
 use appletheia_domain::{Aggregate, AggregateId, Event, EventPayload};
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 use sqlx::{Postgres, QueryBuilder};
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
@@ -52,7 +52,6 @@ impl EventWriter for PgEventWriter {
             let version = event.aggregate_version().value();
             let event_name = event.payload().name().to_string();
             let payload = serde_json::to_value(event.payload()).map_err(EventWriterError::Json)?;
-            let occurred_at: DateTime<Utc> = event.occurred_at().into();
 
             sep.push("(")
                 .push_bind(id)
@@ -61,7 +60,7 @@ impl EventWriter for PgEventWriter {
                 .push_bind(version)
                 .push_bind(event_name)
                 .push_bind(payload)
-                .push_bind(occurred_at)
+                .push_bind(event.occurred_at().value().to_sqlx())
                 .push_bind(correlation_id)
                 .push_bind(causation_id)
                 .push_bind(&context_json)

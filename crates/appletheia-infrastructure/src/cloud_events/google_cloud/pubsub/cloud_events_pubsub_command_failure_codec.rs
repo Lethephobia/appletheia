@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -105,12 +105,7 @@ impl PubsubMessageCodec for CloudEventsPubsubCommandFailureCodec {
                 ),
                 ("ce-sagaorigin", serde_json::to_string(&envelope.origin)?),
                 ("ce-saganame", envelope.origin.saga_name.to_string()),
-                ("ce-time", {
-                    let timestamp: DateTime<Utc> = envelope.failed_at.into();
-                    let encoded_time = timestamp.to_rfc3339();
-                    DateTime::parse_from_rfc3339(&encoded_time)?;
-                    encoded_time
-                }),
+                ("ce-time", envelope.failed_at.value().to_string()),
             ]
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value))
@@ -234,17 +229,15 @@ impl PubsubMessageCodec for CloudEventsPubsubCommandFailureCodec {
                         CloudEventsPubsubCommandFailureCodecError::InvalidMetadata("attempt_count"),
                     )?,
                 )?)?,
-                failed_at: DateTime::parse_from_rfc3339(
-                    message
-                        .attributes
-                        .get("ce-time")
-                        .map(String::as_str)
-                        .ok_or(CloudEventsPubsubCommandFailureCodecError::MissingAttribute(
-                            "ce-time",
-                        ))?,
-                )?
-                .with_timezone(&Utc)
-                .into(),
+                failed_at: message
+                    .attributes
+                    .get("ce-time")
+                    .map(String::as_str)
+                    .ok_or(CloudEventsPubsubCommandFailureCodecError::MissingAttribute(
+                        "ce-time",
+                    ))?
+                    .parse::<Timestamp>()?
+                    .into(),
                 correlation_id: CorrelationId::from(
                     message
                         .attributes

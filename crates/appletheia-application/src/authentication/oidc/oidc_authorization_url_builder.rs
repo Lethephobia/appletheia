@@ -89,7 +89,7 @@ impl OidcAuthorizationUrlBuilder {
             }
 
             if let Some(max_age) = self.max_age {
-                let max_age = max_age.value().num_seconds().to_string();
+                let max_age = max_age.value().as_secs().to_string();
                 pairs.append_pair("max_age", &max_age);
             }
 

@@ -7,8 +7,8 @@ use appletheia_application::read_model::watch::{
     ReadModelWatchNotification, ReadModelWatchNotificationEnvelope, ReadModelWatchNotificationId,
     ReadModelWatchNotificationSelector,
 };
-use chrono::{DateTime, Utc};
 use google_cloud_pubsub::model::Message;
+use jiff::Timestamp;
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -89,10 +89,7 @@ impl PubsubMessageCodec for CloudEventsPubsubReadModelWatchNotificationCodec {
                     "ce-endpointid",
                     envelope.notification.endpoint_id.to_string(),
                 ),
-                (
-                    "ce-time",
-                    DateTime::<Utc>::from(envelope.notified_at).to_rfc3339(),
-                ),
+                ("ce-time", envelope.notified_at.value().to_string()),
                 ("ce-causationid", envelope.source_change_id.to_string()),
                 ("ce-datacontenttype", "application/json".to_owned()),
                 ("ce-partitionkey", ordering_key.clone()),
@@ -189,19 +186,17 @@ impl PubsubMessageCodec for CloudEventsPubsubReadModelWatchNotificationCodec {
                         )?
                         .parse::<Uuid>()?,
                 )?,
-                notified_at: DateTime::parse_from_rfc3339(
-                    message
-                        .attributes
-                        .get("ce-time")
-                        .map(String::as_str)
-                        .ok_or(
-                            CloudEventsPubsubReadModelWatchNotificationCodecError::MissingAttribute(
-                                "ce-time",
-                            ),
-                        )?,
-                )?
-                .with_timezone(&Utc)
-                .into(),
+                notified_at: message
+                    .attributes
+                    .get("ce-time")
+                    .map(String::as_str)
+                    .ok_or(
+                        CloudEventsPubsubReadModelWatchNotificationCodecError::MissingAttribute(
+                            "ce-time",
+                        ),
+                    )?
+                    .parse::<Timestamp>()?
+                    .into(),
                 notification,
             };
             let ordering_key = envelope.ordering_key();

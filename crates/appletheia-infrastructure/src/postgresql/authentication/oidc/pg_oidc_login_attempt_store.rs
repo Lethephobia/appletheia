@@ -1,7 +1,7 @@
 use appletheia_application::authentication::oidc::{
     OidcLoginAttempt, OidcLoginAttemptStore, OidcLoginAttemptStoreError, OidcState,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
 
@@ -67,9 +67,9 @@ impl OidcLoginAttemptStore for PgOidcLoginAttemptStore {
         .bind(state_value)
         .bind(nonce_value)
         .bind(pkce_code_verifier_value)
-        .bind(started_at_value.value())
-        .bind(expires_at_value.value())
-        .bind(consumed_at_value.map(|value| value.value()))
+        .bind(started_at_value.value().to_sqlx())
+        .bind(expires_at_value.value().to_sqlx())
+        .bind(consumed_at_value.map(|timestamp| timestamp.value().to_sqlx()))
         .execute(transaction.as_mut())
         .await
         .map_err(|source| OidcLoginAttemptStoreError::Backend(Box::new(source)))?;
@@ -110,7 +110,7 @@ impl OidcLoginAttemptStore for PgOidcLoginAttemptStore {
             return Err(OidcLoginAttemptStoreError::AlreadyConsumed);
         }
 
-        let now: DateTime<Utc> = sqlx::query_scalar(
+        let now: jiff_sqlx::Timestamp = sqlx::query_scalar(
             r#"
             SELECT now()
             "#,

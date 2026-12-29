@@ -1,7 +1,7 @@
 use appletheia_application::authentication::{
     AuthTokenClaims, AuthTokenRevocationChecker, AuthTokenRevocationError,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 use uuid::Uuid;
 
 use crate::postgresql::PgUnitOfWork;
@@ -34,7 +34,6 @@ impl AuthTokenRevocationChecker for PgAuthTokenRevocationChecker {
 
         let token_id = Uuid::from(claims.token_id());
         let subject = claims.subject();
-        let issued_at: DateTime<Utc> = claims.issued_at().into();
 
         let revoked: bool = sqlx::query_scalar(
             r#"
@@ -57,7 +56,7 @@ impl AuthTokenRevocationChecker for PgAuthTokenRevocationChecker {
         .bind(token_id)
         .bind(subject.aggregate_type.value())
         .bind(subject.aggregate_id.value())
-        .bind(issued_at)
+        .bind(claims.issued_at().value().to_sqlx())
         .fetch_one(transaction.as_mut())
         .await
         .map_err(|source| AuthTokenRevocationError::Backend(Box::new(source)))?;

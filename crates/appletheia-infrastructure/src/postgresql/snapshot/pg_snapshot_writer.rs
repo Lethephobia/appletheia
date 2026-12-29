@@ -1,5 +1,6 @@
 use appletheia_application::snapshot::{SnapshotWriter, SnapshotWriterError};
 use appletheia_domain::{Aggregate, AggregateId, Snapshot};
+use jiff_sqlx::ToSqlx;
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
 
@@ -41,7 +42,7 @@ impl SnapshotWriter for PgSnapshotWriter {
         .bind(aggregate_id)
         .bind(aggregate_version)
         .bind(state)
-        .bind(materialized_at)
+        .bind(materialized_at.to_sqlx())
         .execute(transaction.as_mut())
         .await
         .map_err(|e| SnapshotWriterError::Persistence(Box::new(e)))?;

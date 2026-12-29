@@ -98,7 +98,7 @@ mod tests {
         ReadModelDocument, ReadModelRef, ReadModelSingleDocument, ReadModelView,
     };
     use banking_iam_domain::{UserId, UserStatus, Username};
-    use chrono::DateTime;
+    use jiff::Timestamp;
     use serde_json::json;
 
     use super::*;
@@ -112,7 +112,7 @@ mod tests {
                 read_model: OrganizationReadModel {
                     id,
                     status: OrganizationStatus::Active,
-                    created_at: DateTime::UNIX_EPOCH.into(),
+                    created_at: Timestamp::UNIX_EPOCH.into(),
                     owner: OrganizationOwner::User(UserId::new()),
                     handle: OrganizationHandle::try_from("acme-labs").unwrap(),
                     display_name: OrganizationDisplayName::try_from("Acme Labs").unwrap(),
@@ -162,7 +162,7 @@ mod tests {
                 read_model: OrganizationReadModel {
                     id,
                     status: OrganizationStatus::Active,
-                    created_at: DateTime::UNIX_EPOCH.into(),
+                    created_at: Timestamp::UNIX_EPOCH.into(),
                     owner: OrganizationOwner::User(owner_id),
                     handle: OrganizationHandle::try_from("acme-labs").unwrap(),
                     display_name: OrganizationDisplayName::try_from("Acme Labs").unwrap(),
@@ -176,7 +176,7 @@ mod tests {
                 read_model: UserReadModel {
                     id: owner_id,
                     status: UserStatus::Active,
-                    created_at: DateTime::UNIX_EPOCH.into(),
+                    created_at: Timestamp::UNIX_EPOCH.into(),
                     username: Some(Username::try_from("alice").unwrap()),
                     display_name: None,
                     bio: None,

@@ -2,7 +2,7 @@ use appletheia_application::event::EventEnvelope;
 use appletheia_application::outbox::event::{
     EventOutboxEnqueueError, EventOutboxEnqueuer, EventOutboxId,
 };
-use chrono::{DateTime, Utc};
+use jiff_sqlx::ToSqlx;
 use sqlx::{Postgres, QueryBuilder};
 
 use crate::postgresql::unit_of_work::PgUnitOfWork;
@@ -58,7 +58,7 @@ impl EventOutboxEnqueuer for PgEventOutboxEnqueuer {
                 .push_bind(event.aggregate_version.value())
                 .push_bind(event.event_name.value())
                 .push_bind(event.payload.value().clone())
-                .push_bind(DateTime::<Utc>::from(event.occurred_at))
+                .push_bind(event.occurred_at.value().to_sqlx())
                 .push_bind(event.correlation_id.value())
                 .push_bind(event.causation_id.value())
                 .push_bind(context)

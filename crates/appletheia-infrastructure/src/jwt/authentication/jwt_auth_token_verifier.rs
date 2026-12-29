@@ -89,7 +89,7 @@ mod tests {
         AuthTokenIssuerUrls,
     };
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-    use chrono::Duration;
+    use jiff::SignedDuration;
     use jsonwebtoken::{
         EncodingKey, Header, dangerous::insecure_decode, encode, errors::ErrorKind,
     };
@@ -116,7 +116,7 @@ mod tests {
         let issuer = JwtAuthTokenIssuer::new(JwtAuthTokenIssuerConfig::new(
             issuer_url.clone(),
             audiences.clone(),
-            AuthTokenExpiresIn::new(Duration::minutes(5)).unwrap(),
+            AuthTokenExpiresIn::new(SignedDuration::from_mins(5)).unwrap(),
             signing_key.clone(),
         ));
         let jwks = Jwks::try_from(
@@ -142,12 +142,12 @@ mod tests {
         assert_eq!(verified.audiences(), issued.claims().audiences());
         assert_eq!(verified.token_id(), issued.claims().token_id());
         assert_eq!(
-            verified.issued_at().value().timestamp(),
-            issued.claims().issued_at().value().timestamp()
+            verified.issued_at().value().as_second(),
+            issued.claims().issued_at().value().as_second()
         );
         assert_eq!(
-            verified.expires_at().value().timestamp(),
-            issued.claims().expires_at().value().timestamp()
+            verified.expires_at().value().as_second(),
+            issued.claims().expires_at().value().as_second()
         );
 
         let token_parts: Vec<&str> = issued.token().value().split('.').collect();

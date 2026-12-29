@@ -4,7 +4,7 @@ use appletheia_application::authentication::oidc::{
     OidcIdTokenVerifyContext, OidcNonce,
 };
 use base64::Engine;
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
 use sha2::{Digest, Sha256, Sha384, Sha512};
 
@@ -68,14 +68,14 @@ where
     }
 
     fn validate_issued_at(
-        now: DateTime<Utc>,
+        now: Timestamp,
         leeway_seconds: u64,
         issued_at_seconds: Option<u64>,
     ) -> Result<(), JwtOidcIdTokenVerifierError> {
         let Some(issued_at_seconds) = issued_at_seconds else {
             return Ok(());
         };
-        let now_seconds = u64::try_from(now.timestamp())
+        let now_seconds = u64::try_from(now.as_second())
             .map_err(|_| JwtOidcIdTokenVerifierError::InvalidCurrentTime)?;
         if issued_at_seconds > now_seconds.saturating_add(leeway_seconds) {
             return Err(JwtOidcIdTokenVerifierError::InvalidIssuedAt);
@@ -188,7 +188,7 @@ where
             .map_err(Self::map_error)?;
         let jwt_claims = token_data.claims;
 
-        let now = Utc::now();
+        let now = Timestamp::now();
         Self::validate_issued_at(
             now,
             self.config.leeway_seconds().value(),

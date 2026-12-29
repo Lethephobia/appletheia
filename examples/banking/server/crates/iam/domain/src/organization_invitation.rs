@@ -201,7 +201,7 @@ impl AggregateApply<OrganizationInvitationEventPayload, OrganizationInvitationEr
 
 #[cfg(test)]
 mod tests {
-    use chrono::{Duration, Utc};
+    use jiff::{SignedDuration, Timestamp};
 
     use appletheia::domain::{Aggregate, AggregateId, EventPayload};
 
@@ -222,11 +222,11 @@ mod tests {
     }
 
     fn future_expires_at() -> OrganizationInvitationExpiresAt {
-        OrganizationInvitationExpiresAt::from(Utc::now() + Duration::minutes(10))
+        OrganizationInvitationExpiresAt::from(Timestamp::now() + SignedDuration::from_mins(10))
     }
 
     fn past_expires_at() -> OrganizationInvitationExpiresAt {
-        OrganizationInvitationExpiresAt::from(Utc::now() - Duration::minutes(10))
+        OrganizationInvitationExpiresAt::from(Timestamp::now() - SignedDuration::from_mins(10))
     }
 
     #[test]

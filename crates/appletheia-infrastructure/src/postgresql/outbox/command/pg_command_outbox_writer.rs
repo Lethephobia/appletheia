@@ -1,4 +1,5 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
 use sqlx::{Postgres, QueryBuilder};
 
 use appletheia_application::messaging::PublishDispatchError;
@@ -91,11 +92,21 @@ impl PgCommandOutboxWriter {
                     .push_bind(saga_name_value)
                     .push_bind(saga_instance_id_value)
                     .push_bind(saga_step_value)
-                    .push_bind(outbox.state.published_at().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .published_at()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.attempt_count().value())
-                    .push_bind(next_attempt_after_value)
+                    .push_bind(next_attempt_after_value.to_sqlx())
                     .push_bind(outbox.state.lease_owner().map(|owner| owner.value()))
-                    .push_bind(outbox.state.lease_until().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .lease_until()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(last_error_value)
                     .push(")");
             }
@@ -167,10 +178,8 @@ impl PgCommandOutboxWriter {
                         None => (None, None, None),
                     };
                 let dead_lettered_at_value = match outbox.lifecycle {
-                    OutboxLifecycle::DeadLettered { dead_lettered_at } => {
-                        DateTime::<Utc>::from(dead_lettered_at)
-                    }
-                    OutboxLifecycle::Active => Utc::now(),
+                    OutboxLifecycle::DeadLettered { dead_lettered_at } => dead_lettered_at.value(),
+                    OutboxLifecycle::Active => Timestamp::now(),
                 };
 
                 separated
@@ -185,13 +194,28 @@ impl PgCommandOutboxWriter {
                     .push_bind(saga_name_value)
                     .push_bind(saga_instance_id_value)
                     .push_bind(saga_step_value)
-                    .push_bind(outbox.state.published_at().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .published_at()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.attempt_count().value())
-                    .push_bind(outbox.state.next_attempt_after().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .next_attempt_after()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(outbox.state.lease_owner().map(|owner| owner.value()))
-                    .push_bind(outbox.state.lease_until().map(DateTime::<Utc>::from))
+                    .push_bind(
+                        outbox
+                            .state
+                            .lease_until()
+                            .map(|timestamp| timestamp.value().to_sqlx()),
+                    )
                     .push_bind(last_error_value)
-                    .push_bind(dead_lettered_at_value)
+                    .push_bind(dead_lettered_at_value.to_sqlx())
                     .push(")");
             }
         }

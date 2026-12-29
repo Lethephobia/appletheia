@@ -9,7 +9,7 @@ use appletheia_application::authentication::oidc::{
     OidcNonce, OidcPhoneNumber, OidcPictureUrl, OidcPreferredUsername, OidcProfileUrl, OidcSubject,
     OidcUpdatedAt, OidcWebsiteUrl, OidcZoneinfo,
 };
-use chrono::{DateTime, TimeZone, Utc};
+use jiff::Timestamp;
 
 use super::jwt_oidc_id_token_claims_error::JwtOidcIdTokenClaimsError;
 
@@ -96,20 +96,20 @@ impl JwtOidcIdTokenClaims {
             }
         })?;
 
-        let expires_at = Self::timestamp_to_datetime(self.expires_at, "exp")
+        let expires_at = Self::timestamp_from_unix_seconds(self.expires_at, "exp")
             .map(OidcIdTokenExpiresAt::new)
             .map_err(|_| JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name: "exp" })?;
 
         let issued_at = self
             .issued_at
-            .map(|value| Self::timestamp_to_datetime(value, "iat"))
+            .map(|value| Self::timestamp_from_unix_seconds(value, "iat"))
             .transpose()
             .map_err(|_| JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name: "iat" })?
             .map(OidcIdTokenIssuedAt::new);
 
         let auth_time = self
             .auth_time
-            .map(|value| Self::timestamp_to_datetime(value, "auth_time"))
+            .map(|value| Self::timestamp_from_unix_seconds(value, "auth_time"))
             .transpose()
             .map_err(|_| JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name: "auth_time" })?
             .map(OidcAuthTime::new);
@@ -183,7 +183,7 @@ impl JwtOidcIdTokenClaims {
             })?;
         let updated_at = self
             .updated_at
-            .map(|value| Self::timestamp_to_datetime(value, "updated_at"))
+            .map(|value| Self::timestamp_from_unix_seconds(value, "updated_at"))
             .transpose()
             .map_err(|_| JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name: "updated_at" })?
             .map(OidcUpdatedAt::new);
@@ -222,15 +222,14 @@ impl JwtOidcIdTokenClaims {
         })
     }
 
-    fn timestamp_to_datetime(
+    fn timestamp_from_unix_seconds(
         seconds: u64,
         name: &'static str,
-    ) -> Result<DateTime<Utc>, JwtOidcIdTokenClaimsError> {
+    ) -> Result<Timestamp, JwtOidcIdTokenClaimsError> {
         let seconds_i64 = i64::try_from(seconds)
             .map_err(|_| JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name })?;
-        Utc.timestamp_opt(seconds_i64, 0)
-            .single()
-            .ok_or(JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name })
+        Timestamp::from_second(seconds_i64)
+            .map_err(|_| JwtOidcIdTokenClaimsError::InvalidTimestampClaim { name })
     }
 
     fn deserialize_audiences<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>

@@ -301,7 +301,7 @@ mod tests {
     async fn created_projects_the_original_occurrence_time() {
         let user_id = UserId::new();
         let mut created = envelope(user_id, UserEventPayload::Created);
-        created.occurred_at = chrono::DateTime::UNIX_EPOCH.into();
+        created.occurred_at = jiff::Timestamp::UNIX_EPOCH.into();
         let mut uow = Transaction::default();
         UserProjector::new(Store)
             .project(&mut uow, &created)
