@@ -1,4 +1,4 @@
-use appletheia::application::read_model::{ReadModel, ReadModelType};
+use appletheia::application::read_model::{ReadModel, ReadModelType, ReadModelWindowSort};
 use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{
     OrganizationId, OrganizationInvitationExpiresAt, OrganizationInvitationId,
@@ -6,6 +6,7 @@ use banking_iam_domain::{
 };
 
 use super::{
+    OrganizationInvitationListCursor, OrganizationInvitationListSortKey,
     OrganizationInvitationReadModelAttributeKey, OrganizationInvitationReadModelAttributeValue,
     OrganizationInvitationReadModelFilter, OrganizationInvitationReadModelRelationship,
     OrganizationInvitationReadModelRelationshipKey,
@@ -21,6 +22,41 @@ pub struct OrganizationInvitationReadModel {
     pub organization_id: OrganizationId,
     pub invitee_id: UserId,
     pub issuer: OrganizationInvitationIssuer,
+}
+
+impl OrganizationInvitationReadModel {
+    pub fn to_cursor(
+        &self,
+        sort: ReadModelWindowSort<OrganizationInvitationListSortKey>,
+    ) -> OrganizationInvitationListCursor {
+        match sort.key {
+            OrganizationInvitationListSortKey::Id => OrganizationInvitationListCursor::Id {
+                organization_invitation_id: self.id,
+                direction: sort.direction,
+            },
+            OrganizationInvitationListSortKey::CreatedAt => {
+                OrganizationInvitationListCursor::CreatedAt {
+                    created_at: self.created_at,
+                    organization_invitation_id: self.id,
+                    direction: sort.direction,
+                }
+            }
+            OrganizationInvitationListSortKey::IssuedAt => {
+                OrganizationInvitationListCursor::IssuedAt {
+                    issued_at: self.issued_at,
+                    organization_invitation_id: self.id,
+                    direction: sort.direction,
+                }
+            }
+            OrganizationInvitationListSortKey::ExpiresAt => {
+                OrganizationInvitationListCursor::ExpiresAt {
+                    expires_at: self.expires_at,
+                    organization_invitation_id: self.id,
+                    direction: sort.direction,
+                }
+            }
+        }
+    }
 }
 
 impl ReadModel for OrganizationInvitationReadModel {

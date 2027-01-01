@@ -67,7 +67,19 @@ CREATE TABLE organization_invitations (
     issuer_user_id UUID
 );
 
+CREATE INDEX organization_invitations_organization_id_id_idx
+    ON organization_invitations (organization_id, id);
+CREATE INDEX organization_invitations_organization_id_created_at_id_idx
+    ON organization_invitations (organization_id, created_at, id);
 CREATE INDEX organization_invitations_organization_id_issued_at_id_idx
     ON organization_invitations (organization_id, issued_at, id);
+CREATE INDEX organization_invitations_organization_id_expires_at_id_idx
+    ON organization_invitations (organization_id, expires_at, id);
+CREATE INDEX organization_invitations_invitee_id_id_idx
+    ON organization_invitations (invitee_id, id);
+CREATE INDEX organization_invitations_invitee_id_created_at_id_idx
+    ON organization_invitations (invitee_id, created_at, id);
 CREATE INDEX organization_invitations_invitee_id_issued_at_id_idx
     ON organization_invitations (invitee_id, issued_at, id);
+CREATE INDEX organization_invitations_invitee_id_expires_at_id_idx
+    ON organization_invitations (invitee_id, expires_at, id);
