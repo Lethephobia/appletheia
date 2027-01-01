@@ -16,6 +16,11 @@ pub enum OrganizationInvitationEventPayload {
         issuer: OrganizationInvitationIssuer,
         expires_at: OrganizationInvitationExpiresAt,
     },
+    Reissued {
+        previous_issuer: OrganizationInvitationIssuer,
+        issuer: OrganizationInvitationIssuer,
+        expires_at: OrganizationInvitationExpiresAt,
+    },
     Accepted {
         organization_id: OrganizationId,
         invitee_id: UserId,
@@ -49,6 +54,10 @@ mod tests {
         assert_eq!(
             OrganizationInvitationEventPayload::ISSUED,
             appletheia::domain::EventName::new("issued")
+        );
+        assert_eq!(
+            OrganizationInvitationEventPayload::REISSUED,
+            appletheia::domain::EventName::new("reissued")
         );
         assert_eq!(
             OrganizationInvitationEventPayload::ACCEPTED,

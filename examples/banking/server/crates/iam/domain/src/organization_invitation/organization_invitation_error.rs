@@ -18,6 +18,9 @@ pub enum OrganizationInvitationError {
     #[error("organization invitation has expired")]
     Expired,
 
+    #[error("organization invitation has not expired")]
+    NotExpired,
+
     #[error("organization invitation is not pending")]
     NotPending,
 

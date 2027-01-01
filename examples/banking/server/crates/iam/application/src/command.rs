@@ -44,6 +44,8 @@ pub use organization_invitation::{
     OrganizationInvitationDeclineCommandHandlerError, OrganizationInvitationDeclineOutput,
     OrganizationInvitationIssueCommand, OrganizationInvitationIssueCommandHandler,
     OrganizationInvitationIssueCommandHandlerError, OrganizationInvitationIssueOutput,
+    OrganizationInvitationReissueCommand, OrganizationInvitationReissueCommandHandler,
+    OrganizationInvitationReissueCommandHandlerError, OrganizationInvitationReissueOutput,
 };
 pub use organization_join_request::{
     OrganizationJoinRequestApproveCommand, OrganizationJoinRequestApproveCommandHandler,

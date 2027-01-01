@@ -28,6 +28,8 @@ pub use command::{
     OrganizationInvitationDeclineCommandHandlerError, OrganizationInvitationDeclineOutput,
     OrganizationInvitationIssueCommand, OrganizationInvitationIssueCommandHandler,
     OrganizationInvitationIssueCommandHandlerError, OrganizationInvitationIssueOutput,
+    OrganizationInvitationReissueCommand, OrganizationInvitationReissueCommandHandler,
+    OrganizationInvitationReissueCommandHandlerError, OrganizationInvitationReissueOutput,
     OrganizationJoinRequestApproveCommand, OrganizationJoinRequestApproveCommandHandler,
     OrganizationJoinRequestApproveCommandHandlerError, OrganizationJoinRequestApproveOutput,
     OrganizationJoinRequestCancelCommand, OrganizationJoinRequestCancelCommandHandler,

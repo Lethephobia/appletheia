@@ -113,6 +113,32 @@ impl OrganizationInvitation {
         Ok(())
     }
 
+    /// Renews an expired pending invitation without changing its ID or invitee.
+    pub fn reissue(
+        &mut self,
+        issuer: OrganizationInvitationIssuer,
+        expires_at: OrganizationInvitationExpiresAt,
+        now: CurrentDateTime,
+    ) -> Result<(), OrganizationInvitationError> {
+        let state = self.state_required()?;
+        if !state.status.is_pending() {
+            return Err(OrganizationInvitationError::NotPending);
+        }
+        if !state.expires_at.is_expired(now) {
+            return Err(OrganizationInvitationError::NotExpired);
+        }
+        if expires_at.is_expired(now) {
+            return Err(OrganizationInvitationError::Expired);
+        }
+
+        self.append_event(OrganizationInvitationEventPayload::Reissued {
+            previous_issuer: state.issuer,
+            issuer,
+            expires_at,
+        })?;
+        Ok(())
+    }
+
     /// Accepts the invitation.
     pub fn accept(&mut self, now: CurrentDateTime) -> Result<(), OrganizationInvitationError> {
         if self.is_expired(now)? {
@@ -145,11 +171,8 @@ impl OrganizationInvitation {
         Ok(())
     }
 
-    /// Cancels the invitation.
-    pub fn cancel(&mut self, now: CurrentDateTime) -> Result<(), OrganizationInvitationError> {
-        if self.is_expired(now)? {
-            return Err(OrganizationInvitationError::Expired);
-        }
+    /// Cancels a pending invitation, including one that has expired.
+    pub fn cancel(&mut self) -> Result<(), OrganizationInvitationError> {
         if !self.state_required()?.status.is_pending() {
             return Err(OrganizationInvitationError::NotPending);
         }
@@ -183,6 +206,13 @@ impl AggregateApply<OrganizationInvitationEventPayload, OrganizationInvitationEr
                     expires_at: *expires_at,
                     status: OrganizationInvitationStatus::Pending,
                 }));
+            }
+            OrganizationInvitationEventPayload::Reissued {
+                issuer, expires_at, ..
+            } => {
+                let state = self.state_required_mut()?;
+                state.issuer = *issuer;
+                state.expires_at = *expires_at;
             }
             OrganizationInvitationEventPayload::Accepted { .. } => {
                 self.state_required_mut()?.status = OrganizationInvitationStatus::Accepted;
@@ -276,6 +306,92 @@ mod tests {
     }
 
     #[test]
+    fn reissue_preserves_the_invitation_and_replays_the_new_issuer_and_expiration() {
+        let mut invitation = OrganizationInvitation::new();
+        let id = invitation.aggregate_id();
+        let organization_id = organization_id();
+        let invitee_id = user_id();
+        let previous_issuer = OrganizationInvitationIssuer::User(user_id());
+        let issuer = OrganizationInvitationIssuer::System;
+        let now = CurrentDateTime::from(Timestamp::UNIX_EPOCH);
+        let expires_at =
+            OrganizationInvitationExpiresAt::from(now.value() + SignedDuration::from_mins(10));
+        invitation
+            .issue(
+                organization_id,
+                invitee_id,
+                previous_issuer,
+                now.value().into(),
+                (now.value() - SignedDuration::from_mins(1)).into(),
+            )
+            .unwrap();
+        let unique_entries = invitation.unique_entries().unwrap();
+
+        invitation.reissue(issuer, expires_at, now).unwrap();
+
+        assert_eq!(invitation.aggregate_id(), id);
+        assert_eq!(invitation.organization_id().unwrap(), organization_id);
+        assert_eq!(invitation.invitee_id().unwrap(), invitee_id);
+        assert_eq!(invitation.issuer().unwrap(), issuer);
+        assert_eq!(invitation.expires_at().unwrap(), expires_at);
+        assert!(invitation.is_pending().unwrap());
+        assert_eq!(invitation.unique_entries().unwrap(), unique_entries);
+        let events = invitation.uncommitted_events();
+        assert_eq!(events.len(), 2);
+        assert_eq!(
+            events[1].payload(),
+            &OrganizationInvitationEventPayload::Reissued {
+                previous_issuer,
+                issuer,
+                expires_at,
+            }
+        );
+        let mut replayed = OrganizationInvitation::from_id(id);
+        replayed
+            .replay_events(events.iter().cloned(), None)
+            .unwrap();
+        assert_eq!(replayed.state(), invitation.state());
+        replayed.accept(now).unwrap();
+        assert!(replayed.is_accepted().unwrap());
+    }
+
+    #[test]
+    fn reissue_requires_an_expired_pending_invitation_and_a_future_deadline() {
+        let mut invitation = OrganizationInvitation::new();
+        let issuer = OrganizationInvitationIssuer::System;
+        let start = CurrentDateTime::from(Timestamp::UNIX_EPOCH);
+        let deadline = CurrentDateTime::from(start.value() + SignedDuration::from_mins(1));
+        let next_deadline =
+            OrganizationInvitationExpiresAt::from(deadline.value() + SignedDuration::from_mins(1));
+        invitation
+            .issue(
+                organization_id(),
+                user_id(),
+                issuer,
+                deadline.value().into(),
+                start,
+            )
+            .unwrap();
+
+        assert!(matches!(
+            invitation.reissue(issuer, next_deadline, start),
+            Err(OrganizationInvitationError::NotExpired)
+        ));
+        assert!(matches!(
+            invitation.reissue(issuer, deadline.value().into(), deadline),
+            Err(OrganizationInvitationError::Expired)
+        ));
+        assert_eq!(invitation.uncommitted_events().len(), 1);
+
+        invitation.cancel().unwrap();
+        assert!(matches!(
+            invitation.reissue(issuer, next_deadline, deadline),
+            Err(OrganizationInvitationError::NotPending)
+        ));
+        assert_eq!(invitation.uncommitted_events().len(), 2);
+    }
+
+    #[test]
     fn accept_updates_status_and_records_event() {
         let organization_id = organization_id();
         let invitee_id = user_id();
@@ -356,9 +472,7 @@ mod tests {
             )
             .expect("issue should succeed");
 
-        invitation
-            .cancel(CurrentDateTime::new())
-            .expect("cancel should succeed");
+        invitation.cancel().expect("cancel should succeed");
 
         assert_eq!(
             invitation.status().expect("status should exist"),
@@ -369,6 +483,41 @@ mod tests {
             invitation.uncommitted_events()[1].payload().name(),
             OrganizationInvitationEventPayload::CANCELED
         );
+    }
+
+    #[test]
+    fn canceling_an_expired_invitation_releases_its_unique_key() {
+        let mut invitation = OrganizationInvitation::new();
+        let expires_at = OrganizationInvitationExpiresAt::from(Timestamp::UNIX_EPOCH);
+        invitation
+            .issue(
+                organization_id(),
+                user_id(),
+                OrganizationInvitationIssuer::System,
+                expires_at,
+                CurrentDateTime::from(Timestamp::UNIX_EPOCH - SignedDuration::from_secs(1)),
+            )
+            .unwrap();
+
+        let now = CurrentDateTime::from(expires_at.value());
+        assert!(matches!(
+            invitation.accept(now),
+            Err(OrganizationInvitationError::Expired)
+        ));
+        assert!(matches!(
+            invitation.decline(now),
+            Err(OrganizationInvitationError::Expired)
+        ));
+        assert!(!invitation.unique_entries().unwrap().is_empty());
+
+        invitation.cancel().unwrap();
+        assert!(invitation.is_canceled().unwrap());
+        assert!(invitation.unique_entries().unwrap().is_empty());
+        assert!(matches!(
+            invitation.cancel(),
+            Err(OrganizationInvitationError::NotPending)
+        ));
+        assert_eq!(invitation.uncommitted_events().len(), 2);
     }
 
     #[test]

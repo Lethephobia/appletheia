@@ -6,7 +6,6 @@ use appletheia::application::repository::Repository;
 use appletheia::application::request_context::RequestContext;
 use banking_iam_domain::OrganizationInvitationError;
 use banking_iam_domain::{Organization, OrganizationInvitation};
-use banking_shared_kernel_domain::timestamps::CurrentDateTime;
 
 use crate::authorization::OrganizationInvitationManagerRelation;
 
@@ -74,7 +73,7 @@ where
             return Err(OrganizationInvitationError::OrganizationDeleted.into());
         }
 
-        organization_invitation.cancel(CurrentDateTime::new())?;
+        organization_invitation.cancel()?;
 
         self.repository
             .save(uow, request_context, &mut organization_invitation)
