@@ -1,4 +1,5 @@
 use appletheia::application::{read_model::ReadModelWindowRequest, unit_of_work::UnitOfWork};
+use banking_iam_domain::OrganizationId;
 
 use super::{
     OrganizationListCriteria, OrganizationListCursor, OrganizationLookupKey, OrganizationReadModel,
@@ -14,6 +15,12 @@ pub trait OrganizationReadModelReader: Send + Sync {
         uow: &mut Self::Uow,
         lookup_key: OrganizationLookupKey,
     ) -> Result<Option<OrganizationReadModel>, OrganizationReadModelReaderError>;
+
+    async fn find_by_ids_excluding_deleted(
+        &self,
+        uow: &mut Self::Uow,
+        ids: &[OrganizationId],
+    ) -> Result<Vec<OrganizationReadModel>, OrganizationReadModelReaderError>;
 
     async fn list_excluding_deleted(
         &self,

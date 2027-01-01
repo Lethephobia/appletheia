@@ -95,6 +95,9 @@ pub use projection::{
     UserProjectionStoreError, UserProjector, UserProjectorError,
 };
 pub use query::{
+    OrganizationMembershipPrivateListQuery, OrganizationMembershipPrivateListQueryHandler,
+    OrganizationMembershipPrivateListQueryHandlerError, OrganizationMembershipPrivateQuery,
+    OrganizationMembershipPrivateQueryHandler, OrganizationMembershipPrivateQueryHandlerError,
     OrganizationPrivateQuery, OrganizationPrivateQueryHandler,
     OrganizationPrivateQueryHandlerError, OrganizationPublicListQuery,
     OrganizationPublicListQueryHandler, OrganizationPublicListQueryHandlerError,

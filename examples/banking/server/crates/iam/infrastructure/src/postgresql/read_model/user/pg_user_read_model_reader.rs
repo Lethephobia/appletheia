@@ -7,6 +7,7 @@ use banking_iam_application::{
     UserListCriteria, UserListCursor, UserLookupKey, UserReadModel, UserReadModelPage,
     UserReadModelReader, UserReadModelReaderError,
 };
+use banking_iam_domain::UserId;
 use sqlx::{Postgres, QueryBuilder};
 
 use super::super::pg_window_page::PgWindowPage;
@@ -53,6 +54,31 @@ impl UserReadModelReader for PgUserReadModelReader {
         let row = rows.pop();
         row.map(|row| row.try_into_read_model(&self.config.picture_base_url))
             .transpose()
+            .map_err(|source| UserReadModelReaderError::InvalidData(Box::new(source)))
+    }
+
+    async fn find_by_ids_excluding_deleted(
+        &self,
+        uow: &mut Self::Uow,
+        ids: &[UserId],
+    ) -> Result<Vec<UserReadModel>, UserReadModelReaderError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let values: Vec<_> = ids.iter().map(AggregateId::value).collect();
+        let rows = sqlx::query_as::<_, PgUserRow>(
+            "SELECT id, status, created_at, username, display_name, bio, picture, identity_ids
+             FROM users
+             WHERE status <> 'deleted' AND id = ANY($1)
+             ORDER BY array_position($1, id)",
+        )
+        .bind(&values)
+        .fetch_all(&mut **uow.transaction_mut())
+        .await
+        .map_err(|source| UserReadModelReaderError::Persistence(Box::new(source)))?;
+        rows.into_iter()
+            .map(|row| row.try_into_read_model(&self.config.picture_base_url))
+            .collect::<Result<_, _>>()
             .map_err(|source| UserReadModelReaderError::InvalidData(Box::new(source)))
     }
 

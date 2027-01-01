@@ -7,6 +7,7 @@ use banking_iam_application::{
     OrganizationListCriteria, OrganizationListCursor, OrganizationLookupKey, OrganizationReadModel,
     OrganizationReadModelPage, OrganizationReadModelReader, OrganizationReadModelReaderError,
 };
+use banking_iam_domain::OrganizationId;
 use sqlx::{Postgres, QueryBuilder};
 
 use super::super::pg_window_page::PgWindowPage;
@@ -54,6 +55,32 @@ impl OrganizationReadModelReader for PgOrganizationReadModelReader {
         let row = rows.pop();
         row.map(|row| row.try_into_read_model(&self.config.picture_base_url))
             .transpose()
+            .map_err(|source| OrganizationReadModelReaderError::InvalidData(Box::new(source)))
+    }
+
+    async fn find_by_ids_excluding_deleted(
+        &self,
+        uow: &mut Self::Uow,
+        ids: &[OrganizationId],
+    ) -> Result<Vec<OrganizationReadModel>, OrganizationReadModelReaderError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let values: Vec<_> = ids.iter().map(AggregateId::value).collect();
+        let rows = sqlx::query_as::<_, PgOrganizationRow>(
+            "SELECT id, status, created_at, owner_user_id, handle, display_name,
+                    description, website_url, picture
+             FROM organizations
+             WHERE status <> 'deleted' AND id = ANY($1)
+             ORDER BY array_position($1, id)",
+        )
+        .bind(&values)
+        .fetch_all(&mut **uow.transaction_mut())
+        .await
+        .map_err(|source| OrganizationReadModelReaderError::Persistence(Box::new(source)))?;
+        rows.into_iter()
+            .map(|row| row.try_into_read_model(&self.config.picture_base_url))
+            .collect::<Result<_, _>>()
             .map_err(|source| OrganizationReadModelReaderError::InvalidData(Box::new(source)))
     }
 
