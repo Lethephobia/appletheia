@@ -8,5 +8,4 @@ pub enum WithdrawalStatus {
     SettlementExecuted,
     Succeeded,
     Failed,
-    Rejected,
 }

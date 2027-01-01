@@ -119,9 +119,6 @@ impl Withdrawal {
             WithdrawalStatus::Failed => {
                 return Err(WithdrawalError::AlreadyFailed);
             }
-            WithdrawalStatus::Rejected => {
-                return Err(WithdrawalError::AlreadyRejected);
-            }
         }
 
         self.append_event(WithdrawalEventPayload::SettlementExecuted { transaction_id })?;
@@ -141,9 +138,6 @@ impl Withdrawal {
             WithdrawalStatus::Failed => {
                 return Err(WithdrawalError::AlreadyFailed);
             }
-            WithdrawalStatus::Rejected => {
-                return Err(WithdrawalError::AlreadyRejected);
-            }
         }
 
         self.append_event(WithdrawalEventPayload::Succeeded)?;
@@ -159,9 +153,6 @@ impl Withdrawal {
             }
             WithdrawalStatus::Failed => {
                 return Err(WithdrawalError::AlreadyFailed);
-            }
-            WithdrawalStatus::Rejected => {
-                return Err(WithdrawalError::AlreadyRejected);
             }
         }
 

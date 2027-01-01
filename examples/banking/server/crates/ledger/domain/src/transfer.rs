@@ -103,9 +103,6 @@ impl Transfer {
             TransferStatus::Failed => {
                 return Err(TransferError::AlreadyFailed);
             }
-            TransferStatus::Rejected => {
-                return Err(TransferError::AlreadyRejected);
-            }
         }
 
         self.append_event(TransferEventPayload::Succeeded)?;
@@ -122,9 +119,6 @@ impl Transfer {
             }
             TransferStatus::Failed => {
                 return Err(TransferError::AlreadyFailed);
-            }
-            TransferStatus::Rejected => {
-                return Err(TransferError::AlreadyRejected);
             }
         }
 

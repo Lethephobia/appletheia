@@ -35,7 +35,4 @@ pub enum DepositError {
 
     #[error("deposit settlement has already been verified")]
     SettlementAlreadyVerified,
-
-    #[error("deposit is already rejected")]
-    AlreadyRejected,
 }

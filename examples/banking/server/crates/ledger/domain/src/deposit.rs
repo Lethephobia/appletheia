@@ -111,9 +111,6 @@ impl Deposit {
         let state = self.state_required()?;
         match state.status {
             DepositStatus::Requested => {}
-            DepositStatus::Rejected => {
-                return Err(DepositError::AlreadyRejected);
-            }
             DepositStatus::SettlementVerified => {
                 return Err(DepositError::SettlementAlreadyVerified);
             }
@@ -138,7 +135,6 @@ impl Deposit {
     pub fn succeed(&mut self) -> Result<(), DepositError> {
         match self.state_required()?.status {
             DepositStatus::Requested => return Err(DepositError::SettlementNotVerified),
-            DepositStatus::Rejected => return Err(DepositError::SettlementNotVerified),
             DepositStatus::SettlementVerified => {}
             DepositStatus::Succeeded => {
                 return Err(DepositError::AlreadySucceeded);
@@ -156,7 +152,6 @@ impl Deposit {
     pub fn fail(&mut self, reason: DepositFailureReason) -> Result<(), DepositError> {
         match self.state_required()?.status {
             DepositStatus::Requested => return Err(DepositError::SettlementNotVerified),
-            DepositStatus::Rejected => return Err(DepositError::SettlementNotVerified),
             DepositStatus::SettlementVerified => {}
             DepositStatus::Succeeded => {
                 return Err(DepositError::AlreadySucceeded);

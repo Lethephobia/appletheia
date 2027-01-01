@@ -7,5 +7,4 @@ pub enum TransferStatus {
     Pending,
     Succeeded,
     Failed,
-    Rejected,
 }

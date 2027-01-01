@@ -30,9 +30,6 @@ pub enum WithdrawalError {
     #[error("withdrawal is already failed")]
     AlreadyFailed,
 
-    #[error("withdrawal is already rejected")]
-    AlreadyRejected,
-
     #[error("withdrawal settlement has not been executed")]
     SettlementNotExecuted,
 }

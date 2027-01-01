@@ -21,9 +21,6 @@ pub enum TransferError {
     #[error("transfer is already failed")]
     AlreadyFailed,
 
-    #[error("transfer is already rejected")]
-    AlreadyRejected,
-
     #[error("source and destination accounts use different currencies")]
     CurrencyMismatch,
 
