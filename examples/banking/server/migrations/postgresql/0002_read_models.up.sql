@@ -55,3 +55,19 @@ CREATE INDEX organization_memberships_user_id_id_idx
     ON organization_memberships (user_id, id) WHERE status <> 'deleted';
 CREATE INDEX organization_memberships_user_id_created_at_id_idx
     ON organization_memberships (user_id, created_at, id) WHERE status <> 'deleted';
+
+CREATE TABLE organization_invitations (
+    id UUID PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    issued_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    organization_id UUID NOT NULL,
+    invitee_id UUID NOT NULL,
+    issuer_user_id UUID
+);
+
+CREATE INDEX organization_invitations_organization_id_issued_at_id_idx
+    ON organization_invitations (organization_id, issued_at, id);
+CREATE INDEX organization_invitations_invitee_id_issued_at_id_idx
+    ON organization_invitations (invitee_id, issued_at, id);

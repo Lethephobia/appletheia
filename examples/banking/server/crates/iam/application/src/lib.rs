@@ -89,6 +89,8 @@ pub use oidc::{
     OidcContinuationPayload, OidcReturnTo, OidcReturnToError,
 };
 pub use projection::{
+    OrganizationInvitationProjectionStore, OrganizationInvitationProjectionStoreError,
+    OrganizationInvitationProjector, OrganizationInvitationProjectorError,
     OrganizationMembershipProjectionStore, OrganizationMembershipProjectionStoreError,
     OrganizationMembershipProjector, OrganizationMembershipProjectorError,
     OrganizationProjectionStore, OrganizationProjectionStoreError, OrganizationProjector,
