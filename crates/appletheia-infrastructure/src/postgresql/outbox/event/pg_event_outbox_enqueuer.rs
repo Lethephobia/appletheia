@@ -50,7 +50,7 @@ impl EventOutboxEnqueuer for PgEventOutboxEnqueuer {
 
             separated
                 .push("(")
-                .push_bind(EventOutboxId::new().value())
+                .push_bind_unseparated(EventOutboxId::new().value())
                 .push_bind(event.event_sequence.value())
                 .push_bind(event.event_id.value())
                 .push_bind(event.aggregate_type.value())
@@ -62,7 +62,7 @@ impl EventOutboxEnqueuer for PgEventOutboxEnqueuer {
                 .push_bind(event.correlation_id.value())
                 .push_bind(event.causation_id.value())
                 .push_bind(context)
-                .push(")");
+                .push_unseparated(")");
         }
 
         query

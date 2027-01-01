@@ -54,7 +54,7 @@ impl EventWriter for PgEventWriter {
             let payload = serde_json::to_value(event.payload()).map_err(EventWriterError::Json)?;
 
             sep.push("(")
-                .push_bind(id)
+                .push_bind_unseparated(id)
                 .push_bind(A::TYPE.to_string())
                 .push_bind(aggregate_id)
                 .push_bind(version)
@@ -64,7 +64,7 @@ impl EventWriter for PgEventWriter {
                 .push_bind(correlation_id)
                 .push_bind(causation_id)
                 .push_bind(&context_json)
-                .push(")");
+                .push_unseparated(")");
         }
         events_query.push(
             r#"
