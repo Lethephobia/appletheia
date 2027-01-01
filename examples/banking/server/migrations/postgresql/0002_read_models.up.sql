@@ -38,3 +38,20 @@ CREATE TABLE organizations (
 CREATE INDEX organizations_status_id_idx ON organizations (status, id);
 CREATE INDEX organizations_created_at_id_idx ON organizations (created_at, id) WHERE status <> 'deleted';
 CREATE INDEX organizations_handle_idx ON organizations (handle) WHERE status <> 'deleted';
+
+CREATE TABLE organization_memberships (
+    id UUID PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    organization_id UUID NOT NULL,
+    user_id UUID NOT NULL
+);
+
+CREATE INDEX organization_memberships_organization_id_id_idx
+    ON organization_memberships (organization_id, id) WHERE status <> 'deleted';
+CREATE INDEX organization_memberships_organization_id_created_at_id_idx
+    ON organization_memberships (organization_id, created_at, id) WHERE status <> 'deleted';
+CREATE INDEX organization_memberships_user_id_id_idx
+    ON organization_memberships (user_id, id) WHERE status <> 'deleted';
+CREATE INDEX organization_memberships_user_id_created_at_id_idx
+    ON organization_memberships (user_id, created_at, id) WHERE status <> 'deleted';
