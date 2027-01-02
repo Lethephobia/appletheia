@@ -448,6 +448,29 @@ pub enum UserEventPayload {
 }
 ```
 
+### PREFER `Changed` for required attributes and `Set` for attributes that can start unset
+
+Use `change_*` and `*Changed` when the aggregate always has a value from creation onward.
+Use `set_*` and `*Set` when the first assignment can happen later. Keep the same event for
+subsequent assignments and for clearing the value when the domain allows it.
+
+In Banking, an organization requires a display name at creation. A user can start without one,
+even though `set_display_name` takes a non-optional value.
+
+**Good**
+
+```text
+organization.change_display_name(name) -> OrganizationEventPayload::DisplayNameChanged
+user.set_display_name(name)            -> UserEventPayload::DisplayNameSet
+```
+
+**Bad**
+
+```text
+organization.set_display_name(name) -> OrganizationEventPayload::DisplayNameSet
+user.change_display_name(name)      -> UserEventPayload::DisplayNameChanged
+```
+
 ### PREFER updates that respect value-object and entity boundaries
 
 Replace a value object as a whole when its fields form one domain value. Avoid commands and events
