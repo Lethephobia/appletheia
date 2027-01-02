@@ -6,4 +6,5 @@ pub enum OrganizationInvitationReadModelAttributeKey {
     CreatedAt,
     IssuedAt,
     ExpiresAt,
+    ResolvedAt,
 }

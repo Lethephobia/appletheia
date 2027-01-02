@@ -21,6 +21,7 @@ impl ReadModelFieldFilter for OrganizationInvitationReadModelFilter {
             OrganizationInvitationReadModelAttributeKey::CreatedAt,
             OrganizationInvitationReadModelAttributeKey::IssuedAt,
             OrganizationInvitationReadModelAttributeKey::ExpiresAt,
+            OrganizationInvitationReadModelAttributeKey::ResolvedAt,
         ]
     }
 

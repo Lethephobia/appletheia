@@ -8,4 +8,5 @@ pub enum OrganizationInvitationReadModelAttributeValue {
     CreatedAt(EventOccurredAt),
     IssuedAt(EventOccurredAt),
     ExpiresAt(OrganizationInvitationExpiresAt),
+    ResolvedAt(Option<EventOccurredAt>),
 }

@@ -1,13 +1,9 @@
-use appletheia::{
-    domain::{AggregateId, EventOccurredAt},
-    infrastructure::postgresql::PgUnitOfWork,
-};
+use appletheia::{domain::AggregateId, infrastructure::postgresql::PgUnitOfWork};
 use banking_iam_application::{
-    OrganizationMembershipProjectionStore, OrganizationMembershipProjectionStoreError,
+    OrganizationMembershipInsertion, OrganizationMembershipProjectionStore,
+    OrganizationMembershipProjectionStoreError,
 };
-use banking_iam_domain::{
-    OrganizationId, OrganizationMembershipId, OrganizationMembershipStatus, UserId,
-};
+use banking_iam_domain::{OrganizationMembershipId, OrganizationMembershipStatus};
 use jiff_sqlx::ToSqlx;
 
 pub struct PgOrganizationMembershipProjectionStore;
@@ -27,20 +23,17 @@ impl OrganizationMembershipProjectionStore for PgOrganizationMembershipProjectio
     async fn insert_organization_membership(
         &self,
         uow: &mut Self::Uow,
-        organization_membership_id: OrganizationMembershipId,
-        created_at: EventOccurredAt,
-        organization_id: OrganizationId,
-        user_id: UserId,
+        insertion: OrganizationMembershipInsertion,
     ) -> Result<(), OrganizationMembershipProjectionStoreError> {
         sqlx::query(
             "INSERT INTO organization_memberships (id, status, created_at, organization_id, user_id)
              VALUES ($1, $2, $3, $4, $5)",
         )
-        .bind(organization_membership_id.value())
-        .bind(Self::status_value(OrganizationMembershipStatus::Active))
-        .bind(created_at.value().to_sqlx())
-        .bind(organization_id.value())
-        .bind(user_id.value())
+        .bind(insertion.id.value())
+        .bind(Self::status_value(insertion.status))
+        .bind(insertion.created_at.value().to_sqlx())
+        .bind(insertion.organization_id.value())
+        .bind(insertion.user_id.value())
         .execute(&mut **uow.transaction_mut())
         .await
         .map_err(|source| OrganizationMembershipProjectionStoreError::Persistence(Box::new(source)))?;
@@ -86,7 +79,9 @@ mod tests {
         OrganizationMembershipProjector, OrganizationMembershipProjectorError,
         OrganizationMembershipReadModel,
     };
-    use banking_iam_domain::{OrganizationMembership, OrganizationMembershipEventPayload};
+    use banking_iam_domain::{
+        OrganizationId, OrganizationMembership, OrganizationMembershipEventPayload, UserId,
+    };
     use jiff::Timestamp;
     use sqlx::{PgPool, Row};
     use uuid::Uuid;

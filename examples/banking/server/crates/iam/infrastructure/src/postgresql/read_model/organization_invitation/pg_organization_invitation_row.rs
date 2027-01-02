@@ -24,6 +24,7 @@ pub(super) struct PgOrganizationInvitationRow {
     created_at: Timestamp,
     issued_at: Timestamp,
     expires_at: Timestamp,
+    resolved_at: Option<Timestamp>,
     #[sqlx(try_from = "Uuid")]
     organization_id: OrganizationId,
     #[sqlx(try_from = "Uuid")]
@@ -55,6 +56,7 @@ impl TryFrom<PgOrganizationInvitationRow> for OrganizationInvitationReadModel {
             created_at: row.created_at.to_jiff().into(),
             issued_at: row.issued_at.to_jiff().into(),
             expires_at: row.expires_at.to_jiff().into(),
+            resolved_at: row.resolved_at.map(|at| at.to_jiff().into()),
             organization_id: row.organization_id,
             invitee_id: row.invitee_id,
             issuer,

@@ -119,13 +119,14 @@ mod tests {
     };
     use appletheia::infrastructure::postgresql::PgUnitOfWorkFactory;
     use banking_iam_application::{
-        OrganizationMemberRelation, OrganizationMembershipListSortKey,
-        OrganizationMembershipManagerRelation, OrganizationMembershipPrivateListQuery,
-        OrganizationMembershipPrivateListQueryHandler, OrganizationMembershipPrivateQuery,
-        OrganizationMembershipPrivateQueryHandler, OrganizationMembershipPrivateQueryHandlerError,
-        OrganizationMembershipProjectionStore, OrganizationMembershipReadModelFilter,
-        OrganizationMembershipUserRelation, OrganizationProjectionStore, OrganizationReadModel,
-        UserOwnerRelation, UserProjectionStore, UserReadModel,
+        OrganizationInsertion, OrganizationMemberRelation, OrganizationMembershipInsertion,
+        OrganizationMembershipListSortKey, OrganizationMembershipManagerRelation,
+        OrganizationMembershipPrivateListQuery, OrganizationMembershipPrivateListQueryHandler,
+        OrganizationMembershipPrivateQuery, OrganizationMembershipPrivateQueryHandler,
+        OrganizationMembershipPrivateQueryHandlerError, OrganizationMembershipProjectionStore,
+        OrganizationMembershipReadModelFilter, OrganizationMembershipUserRelation,
+        OrganizationProjectionStore, OrganizationReadModel, UserInsertion, UserOwnerRelation,
+        UserProjectionStore, UserReadModel,
     };
     use banking_iam_domain::{
         Organization, OrganizationDisplayName, OrganizationHandle, OrganizationId,
@@ -164,11 +165,14 @@ mod tests {
         PgOrganizationProjectionStore
             .insert_organization(
                 uow,
-                id,
-                Timestamp::UNIX_EPOCH.into(),
-                OrganizationOwner::User(UserId::new()),
-                &OrganizationHandle::try_from(handle).unwrap(),
-                &OrganizationDisplayName::try_from("Acme").unwrap(),
+                OrganizationInsertion {
+                    id,
+                    status: OrganizationStatus::Active,
+                    created_at: Timestamp::UNIX_EPOCH.into(),
+                    owner: OrganizationOwner::User(UserId::new()),
+                    handle: OrganizationHandle::try_from(handle).unwrap(),
+                    display_name: OrganizationDisplayName::try_from("Acme").unwrap(),
+                },
             )
             .await
             .unwrap();
@@ -184,10 +188,13 @@ mod tests {
         PgOrganizationMembershipProjectionStore
             .insert_organization_membership(
                 uow,
-                id,
-                Timestamp::new(timestamp, 0).unwrap().into(),
-                organization_id,
-                user_id,
+                OrganizationMembershipInsertion {
+                    id,
+                    status: OrganizationMembershipStatus::Active,
+                    created_at: Timestamp::new(timestamp, 0).unwrap().into(),
+                    organization_id,
+                    user_id,
+                },
             )
             .await
             .unwrap();
@@ -243,9 +250,11 @@ mod tests {
         PgUserProjectionStore
             .insert_user(
                 &mut uow,
-                user_id,
-                UserStatus::Active,
-                Timestamp::UNIX_EPOCH.into(),
+                UserInsertion {
+                    id: user_id,
+                    status: UserStatus::Active,
+                    created_at: Timestamp::UNIX_EPOCH.into(),
+                },
             )
             .await
             .unwrap();
@@ -292,9 +301,11 @@ mod tests {
             PgUserProjectionStore
                 .insert_user(
                     &mut uow,
-                    id,
-                    UserStatus::Active,
-                    Timestamp::UNIX_EPOCH.into(),
+                    UserInsertion {
+                        id,
+                        status: UserStatus::Active,
+                        created_at: Timestamp::UNIX_EPOCH.into(),
+                    },
                 )
                 .await
                 .unwrap();

@@ -1,4 +1,7 @@
-use super::{OrganizationMembershipProjectionStore, OrganizationMembershipProjectorError};
+use super::{
+    OrganizationMembershipInsertion, OrganizationMembershipProjectionStore,
+    OrganizationMembershipProjectorError,
+};
 use crate::read_model::OrganizationMembershipReadModel;
 use appletheia::application::{
     event::{EventEnvelope, EventSelector},
@@ -55,10 +58,13 @@ where
                 self.organization_membership_projection_store
                     .insert_organization_membership(
                         uow,
-                        organization_membership_id,
-                        event.occurred_at(),
-                        *organization_id,
-                        *user_id,
+                        OrganizationMembershipInsertion {
+                            id: organization_membership_id,
+                            status: OrganizationMembershipStatus::Active,
+                            created_at: event.occurred_at(),
+                            organization_id: *organization_id,
+                            user_id: *user_id,
+                        },
                     )
                     .await?;
             }

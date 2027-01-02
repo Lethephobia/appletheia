@@ -1,4 +1,7 @@
-use super::{OrganizationInvitationProjectionStore, OrganizationInvitationProjectorError};
+use super::{
+    OrganizationInvitationInsertion, OrganizationInvitationProjectionStore,
+    OrganizationInvitationProjectorError,
+};
 use crate::read_model::OrganizationInvitationReadModel;
 use appletheia::application::{
     event::{EventEnvelope, EventSelector},
@@ -60,7 +63,7 @@ where
                 self.organization_invitation_projection_store
                     .insert_organization_invitation(
                         uow,
-                        &OrganizationInvitationReadModel {
+                        OrganizationInvitationInsertion {
                             id: organization_invitation_id,
                             status: OrganizationInvitationStatus::Pending,
                             created_at: event.occurred_at(),
@@ -88,28 +91,31 @@ where
             }
             OrganizationInvitationEventPayload::Accepted { .. } => {
                 self.organization_invitation_projection_store
-                    .set_status(
+                    .resolve(
                         uow,
                         organization_invitation_id,
                         OrganizationInvitationStatus::Accepted,
+                        event.occurred_at(),
                     )
                     .await?;
             }
             OrganizationInvitationEventPayload::Declined { .. } => {
                 self.organization_invitation_projection_store
-                    .set_status(
+                    .resolve(
                         uow,
                         organization_invitation_id,
                         OrganizationInvitationStatus::Declined,
+                        event.occurred_at(),
                     )
                     .await?;
             }
             OrganizationInvitationEventPayload::Canceled { .. } => {
                 self.organization_invitation_projection_store
-                    .set_status(
+                    .resolve(
                         uow,
                         organization_invitation_id,
                         OrganizationInvitationStatus::Canceled,
+                        event.occurred_at(),
                     )
                     .await?;
             }

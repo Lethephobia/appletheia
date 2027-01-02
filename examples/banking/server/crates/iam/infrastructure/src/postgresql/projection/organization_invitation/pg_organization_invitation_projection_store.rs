@@ -3,8 +3,8 @@ use appletheia::{
     infrastructure::postgresql::PgUnitOfWork,
 };
 use banking_iam_application::{
-    OrganizationInvitationProjectionStore, OrganizationInvitationProjectionStoreError,
-    OrganizationInvitationReadModel,
+    OrganizationInvitationInsertion, OrganizationInvitationProjectionStore,
+    OrganizationInvitationProjectionStoreError,
 };
 use banking_iam_domain::{
     OrganizationInvitationExpiresAt, OrganizationInvitationId, OrganizationInvitationIssuer,
@@ -39,7 +39,7 @@ impl OrganizationInvitationProjectionStore for PgOrganizationInvitationProjectio
     async fn insert_organization_invitation(
         &self,
         uow: &mut Self::Uow,
-        invitation: &OrganizationInvitationReadModel,
+        insertion: OrganizationInvitationInsertion,
     ) -> Result<(), OrganizationInvitationProjectionStoreError> {
         sqlx::query(
             "INSERT INTO organization_invitations (
@@ -47,14 +47,14 @@ impl OrganizationInvitationProjectionStore for PgOrganizationInvitationProjectio
                 organization_id, invitee_id, issuer_user_id
              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
-        .bind(invitation.id.value())
-        .bind(Self::status_value(invitation.status))
-        .bind(invitation.created_at.value().to_sqlx())
-        .bind(invitation.issued_at.value().to_sqlx())
-        .bind(invitation.expires_at.value().to_sqlx())
-        .bind(invitation.organization_id.value())
-        .bind(invitation.invitee_id.value())
-        .bind(Self::issuer_user_id(invitation.issuer))
+        .bind(insertion.id.value())
+        .bind(Self::status_value(insertion.status))
+        .bind(insertion.created_at.value().to_sqlx())
+        .bind(insertion.issued_at.value().to_sqlx())
+        .bind(insertion.expires_at.value().to_sqlx())
+        .bind(insertion.organization_id.value())
+        .bind(insertion.invitee_id.value())
+        .bind(Self::issuer_user_id(insertion.issuer))
         .execute(&mut **uow.transaction_mut())
         .await
         .map_err(|source| {
@@ -91,20 +91,26 @@ impl OrganizationInvitationProjectionStore for PgOrganizationInvitationProjectio
         Ok(())
     }
 
-    async fn set_status(
+    async fn resolve(
         &self,
         uow: &mut Self::Uow,
         organization_invitation_id: OrganizationInvitationId,
         status: OrganizationInvitationStatus,
+        resolved_at: EventOccurredAt,
     ) -> Result<(), OrganizationInvitationProjectionStoreError> {
-        let result = sqlx::query("UPDATE organization_invitations SET status = $2 WHERE id = $1")
-            .bind(organization_invitation_id.value())
-            .bind(Self::status_value(status))
-            .execute(&mut **uow.transaction_mut())
-            .await
-            .map_err(|source| {
-                OrganizationInvitationProjectionStoreError::Persistence(Box::new(source))
-            })?;
+        let result = sqlx::query(
+            "UPDATE organization_invitations
+             SET status = $2, resolved_at = $3
+             WHERE id = $1",
+        )
+        .bind(organization_invitation_id.value())
+        .bind(Self::status_value(status))
+        .bind(resolved_at.value().to_sqlx())
+        .execute(&mut **uow.transaction_mut())
+        .await
+        .map_err(|source| {
+            OrganizationInvitationProjectionStoreError::Persistence(Box::new(source))
+        })?;
         if result.rows_affected() == 0 {
             return Err(OrganizationInvitationProjectionStoreError::NotFound);
         }
@@ -128,6 +134,7 @@ mod tests {
     };
     use banking_iam_application::{
         OrganizationInvitationProjector, OrganizationInvitationProjectorError,
+        OrganizationInvitationReadModel,
     };
     use banking_iam_domain::{
         OrganizationId, OrganizationInvitation, OrganizationInvitationEventPayload, UserId,
@@ -218,7 +225,8 @@ mod tests {
             let invitation = ReadModelRef::new::<OrganizationInvitationReadModel>(id);
             assert_eq!(changes, [ReadModelChange::from(invitation)]);
             let row = sqlx::query(
-                "SELECT status, created_at, issued_at, expires_at, organization_id, invitee_id, issuer_user_id
+                "SELECT status, created_at, issued_at, expires_at, resolved_at,
+                        organization_id, invitee_id, issuer_user_id
                  FROM organization_invitations WHERE id = $1",
             )
             .bind(id.value())
@@ -226,6 +234,10 @@ mod tests {
             .await
             .unwrap();
             assert_eq!(row.get::<String, _>("status"), "pending");
+            assert!(
+                row.get::<Option<jiff_sqlx::Timestamp>, _>("resolved_at")
+                    .is_none()
+            );
             assert_eq!(
                 row.get::<Uuid, _>("organization_id"),
                 organization_id.value()
@@ -301,13 +313,18 @@ mod tests {
             let changes = projector.project(&mut uow, &input).await.unwrap();
             let invitation = ReadModelRef::new::<OrganizationInvitationReadModel>(id);
             assert_eq!(changes, [ReadModelChange::from(invitation)]);
-            let projected_status: String =
-                sqlx::query_scalar("SELECT status FROM organization_invitations WHERE id = $1")
-                    .bind(id.value())
-                    .fetch_one(&mut **uow.transaction_mut())
-                    .await
-                    .unwrap();
-            assert_eq!(projected_status, status);
+            let row = sqlx::query(
+                "SELECT status, resolved_at FROM organization_invitations WHERE id = $1",
+            )
+            .bind(id.value())
+            .fetch_one(&mut **uow.transaction_mut())
+            .await
+            .unwrap();
+            assert_eq!(row.get::<String, _>("status"), status);
+            assert_eq!(
+                row.get::<jiff_sqlx::Timestamp, _>("resolved_at").to_jiff(),
+                input.occurred_at.value()
+            );
         }
     }
 

@@ -27,7 +27,7 @@ impl OrganizationInvitationReadModelReader for PgOrganizationInvitationReadModel
     ) -> Result<Option<OrganizationInvitationReadModel>, OrganizationInvitationReadModelReaderError>
     {
         let row = sqlx::query_as::<_, PgOrganizationInvitationRow>(
-            "SELECT id, status, created_at, issued_at, expires_at,
+            "SELECT id, status, created_at, issued_at, expires_at, resolved_at,
                     organization_id, invitee_id, issuer_user_id
              FROM organization_invitations
              WHERE id = $1",
@@ -54,7 +54,7 @@ impl OrganizationInvitationReadModelReader for PgOrganizationInvitationReadModel
     {
         let mut query = QueryBuilder::<Postgres>::new(
             "WITH visible_rows AS NOT MATERIALIZED (
-                 SELECT id, status, created_at, issued_at, expires_at,
+                 SELECT id, status, created_at, issued_at, expires_at, resolved_at,
                         organization_id, invitee_id, issuer_user_id
                  FROM organization_invitations
                  WHERE ",
@@ -133,18 +133,19 @@ mod tests {
     };
     use appletheia::infrastructure::postgresql::PgUnitOfWorkFactory;
     use banking_iam_application::{
-        OrganizationAdminRelation, OrganizationInvitationInviteeRelation,
-        OrganizationInvitationListSortKey, OrganizationInvitationManagerRelation,
-        OrganizationInvitationPrivateListQuery, OrganizationInvitationPrivateListQueryHandler,
-        OrganizationInvitationPrivateQuery, OrganizationInvitationPrivateQueryHandler,
-        OrganizationInvitationPrivateQueryHandlerError, OrganizationInvitationProjectionStore,
-        OrganizationInvitationReadModelFilter, OrganizationProjectionStore, OrganizationReadModel,
-        UserOwnerRelation, UserProjectionStore, UserReadModel,
+        OrganizationAdminRelation, OrganizationInsertion, OrganizationInvitationInsertion,
+        OrganizationInvitationInviteeRelation, OrganizationInvitationListSortKey,
+        OrganizationInvitationManagerRelation, OrganizationInvitationPrivateListQuery,
+        OrganizationInvitationPrivateListQueryHandler, OrganizationInvitationPrivateQuery,
+        OrganizationInvitationPrivateQueryHandler, OrganizationInvitationPrivateQueryHandlerError,
+        OrganizationInvitationProjectionStore, OrganizationInvitationReadModelFilter,
+        OrganizationProjectionStore, OrganizationReadModel, UserInsertion, UserOwnerRelation,
+        UserProjectionStore, UserReadModel,
     };
     use banking_iam_domain::{
         Organization, OrganizationDisplayName, OrganizationHandle, OrganizationId,
-        OrganizationInvitation, OrganizationInvitationIssuer, OrganizationOwner, User, UserId,
-        UserStatus,
+        OrganizationInvitation, OrganizationInvitationIssuer, OrganizationOwner,
+        OrganizationStatus, User, UserId, UserStatus,
     };
     use jiff::Timestamp;
     use sqlx::PgPool;
@@ -178,22 +179,25 @@ mod tests {
         PgOrganizationProjectionStore
             .insert_organization(
                 uow,
-                id,
-                Timestamp::UNIX_EPOCH.into(),
-                OrganizationOwner::User(UserId::new()),
-                &OrganizationHandle::try_from(handle).unwrap(),
-                &OrganizationDisplayName::try_from("Acme").unwrap(),
+                OrganizationInsertion {
+                    id,
+                    status: OrganizationStatus::Active,
+                    created_at: Timestamp::UNIX_EPOCH.into(),
+                    owner: OrganizationOwner::User(UserId::new()),
+                    handle: OrganizationHandle::try_from(handle).unwrap(),
+                    display_name: OrganizationDisplayName::try_from("Acme").unwrap(),
+                },
             )
             .await
             .unwrap();
     }
 
-    fn invitation(
+    fn invitation_insertion(
         organization_id: OrganizationId,
         invitee_id: UserId,
         issuer: OrganizationInvitationIssuer,
-    ) -> OrganizationInvitationReadModel {
-        OrganizationInvitationReadModel {
+    ) -> OrganizationInvitationInsertion {
+        OrganizationInvitationInsertion {
             id: OrganizationInvitationId::new(),
             status: OrganizationInvitationStatus::Pending,
             created_at: Timestamp::UNIX_EPOCH.into(),
@@ -207,7 +211,14 @@ mod tests {
 
     async fn insert_user(uow: &mut PgUnitOfWork, id: UserId) {
         PgUserProjectionStore
-            .insert_user(uow, id, UserStatus::Active, Timestamp::UNIX_EPOCH.into())
+            .insert_user(
+                uow,
+                UserInsertion {
+                    id,
+                    status: UserStatus::Active,
+                    created_at: Timestamp::UNIX_EPOCH.into(),
+                },
+            )
             .await
             .unwrap();
     }
@@ -219,12 +230,13 @@ mod tests {
         let organization_id = OrganizationId::new();
         let invitee_id = UserId::new();
         let issuer_id = UserId::new();
-        let invitation = invitation(
+        let insertion = invitation_insertion(
             organization_id,
             invitee_id,
             OrganizationInvitationIssuer::User(issuer_id),
         );
-        let id = invitation.id;
+        let id = insertion.id;
+        let created_at = insertion.created_at;
         let authenticated = context(invitee_id);
         let handler = OrganizationInvitationPrivateQueryHandler::new(
             PgOrganizationInvitationReadModelReader,
@@ -257,7 +269,7 @@ mod tests {
             Err(OrganizationInvitationPrivateQueryHandlerError::NotFound)
         ));
         PgOrganizationInvitationProjectionStore
-            .insert_organization_invitation(&mut uow, &invitation)
+            .insert_organization_invitation(&mut uow, insertion)
             .await
             .unwrap();
         let pending = handler
@@ -305,16 +317,37 @@ mod tests {
             .await
             .unwrap();
         let reissued = handler
-            .handle(&mut uow, &authenticated, query)
+            .handle(&mut uow, &authenticated, query.clone())
             .await
             .unwrap();
         assert_eq!(reissued.included.len(), 2);
         let model = reissued.data.unwrap().read_model;
         assert_eq!(model.id, id);
-        assert_eq!(model.created_at, invitation.created_at);
+        assert_eq!(model.created_at, created_at);
         assert_eq!(model.issued_at, issued_at);
         assert_eq!(model.expires_at, expires_at);
+        assert_eq!(model.resolved_at, None);
         assert_eq!(model.issuer, OrganizationInvitationIssuer::System);
+
+        PgOrganizationInvitationProjectionStore
+            .resolve(
+                &mut uow,
+                id,
+                OrganizationInvitationStatus::Canceled,
+                Timestamp::from_second(21).unwrap().into(),
+            )
+            .await
+            .unwrap();
+        let canceled = handler
+            .handle(&mut uow, &authenticated, query)
+            .await
+            .unwrap();
+        let resource = canceled.try_into_resource_document().unwrap();
+        let canceled_document = serde_json::to_value(resource).unwrap();
+        assert_eq!(
+            canceled_document["data"]["attributes"]["resolved_at"],
+            "1970-01-01T00:00:21Z"
+        );
     }
 
     #[sqlx::test(migrations = "../../../migrations/postgresql")]
@@ -332,20 +365,33 @@ mod tests {
         for id in [invitee_id, other_invitee, issuer_id] {
             insert_user(&mut uow, id).await;
         }
-        let mut canceled = invitation(organization_id, invitee_id, issuer);
-        canceled.status = OrganizationInvitationStatus::Canceled;
-        for model in [
-            canceled,
-            invitation(organization_id, invitee_id, issuer),
-            invitation(
+        let canceled = invitation_insertion(organization_id, invitee_id, issuer);
+        let canceled_id = canceled.id;
+        let resolved_at = Timestamp::from_second(12).unwrap().into();
+        PgOrganizationInvitationProjectionStore
+            .insert_organization_invitation(&mut uow, canceled)
+            .await
+            .unwrap();
+        PgOrganizationInvitationProjectionStore
+            .resolve(
+                &mut uow,
+                canceled_id,
+                OrganizationInvitationStatus::Canceled,
+                resolved_at,
+            )
+            .await
+            .unwrap();
+        for insertion in [
+            invitation_insertion(organization_id, invitee_id, issuer),
+            invitation_insertion(
                 organization_id,
                 other_invitee,
                 OrganizationInvitationIssuer::System,
             ),
-            invitation(other_organization, invitee_id, issuer),
+            invitation_insertion(other_organization, invitee_id, issuer),
         ] {
             PgOrganizationInvitationProjectionStore
-                .insert_organization_invitation(&mut uow, &model)
+                .insert_organization_invitation(&mut uow, insertion)
                 .await
                 .unwrap();
         }
@@ -458,6 +504,7 @@ mod tests {
             history.data[0].read_model.status,
             OrganizationInvitationStatus::Canceled
         );
+        assert_eq!(history.data[0].read_model.resolved_at, Some(resolved_at));
         assert_eq!(history.included.len(), 1);
     }
 
@@ -476,27 +523,31 @@ mod tests {
             (d, organization_id, 2, 3, 9),
             (e, organization_id, 1, 3, 10),
         ] {
-            let model = OrganizationInvitationReadModel {
+            let insertion = OrganizationInvitationInsertion {
                 id,
-                status: if id == c {
-                    OrganizationInvitationStatus::Accepted
-                } else {
-                    OrganizationInvitationStatus::Pending
-                },
                 created_at: Timestamp::from_second(created).unwrap().into(),
                 issued_at: Timestamp::from_second(issued).unwrap().into(),
                 expires_at: Timestamp::from_second(expires).unwrap().into(),
-                ..invitation(
+                ..invitation_insertion(
                     organization,
                     UserId::new(),
                     OrganizationInvitationIssuer::System,
                 )
             };
             PgOrganizationInvitationProjectionStore
-                .insert_organization_invitation(&mut uow, &model)
+                .insert_organization_invitation(&mut uow, insertion)
                 .await
                 .unwrap();
         }
+        PgOrganizationInvitationProjectionStore
+            .resolve(
+                &mut uow,
+                c,
+                OrganizationInvitationStatus::Accepted,
+                Timestamp::from_second(5).unwrap().into(),
+            )
+            .await
+            .unwrap();
         let handler = OrganizationInvitationPrivateListQueryHandler::new(
             PgOrganizationInvitationReadModelReader,
             organization_reader(),

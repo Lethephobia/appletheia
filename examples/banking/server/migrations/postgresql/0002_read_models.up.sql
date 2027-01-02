@@ -62,6 +62,7 @@ CREATE TABLE organization_invitations (
     created_at TIMESTAMPTZ NOT NULL,
     issued_at TIMESTAMPTZ NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
+    resolved_at TIMESTAMPTZ,
     organization_id UUID NOT NULL,
     invitee_id UUID NOT NULL,
     issuer_user_id UUID

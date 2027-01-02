@@ -89,14 +89,16 @@ pub use oidc::{
     OidcContinuationPayload, OidcReturnTo, OidcReturnToError,
 };
 pub use projection::{
-    OrganizationInvitationProjectionStore, OrganizationInvitationProjectionStoreError,
-    OrganizationInvitationProjector, OrganizationInvitationProjectorError,
+    OrganizationInsertion, OrganizationInvitationInsertion, OrganizationInvitationProjectionStore,
+    OrganizationInvitationProjectionStoreError, OrganizationInvitationProjector,
+    OrganizationInvitationProjectorError, OrganizationMembershipInsertion,
     OrganizationMembershipProjectionStore, OrganizationMembershipProjectionStoreError,
     OrganizationMembershipProjector, OrganizationMembershipProjectorError,
     OrganizationProjectionStore, OrganizationProjectionStoreError, OrganizationProjector,
-    OrganizationProjectorError, UserIdentityProjectionStore, UserIdentityProjectionStoreError,
-    UserIdentityProjector, UserIdentityProjectorError, UserProjectionStore,
-    UserProjectionStoreError, UserProjector, UserProjectorError,
+    OrganizationProjectorError, UserIdentityInsertion, UserIdentityProjectionStore,
+    UserIdentityProjectionStoreError, UserIdentityProjector, UserIdentityProjectorError,
+    UserInsertion, UserProjectionStore, UserProjectionStoreError, UserProjector,
+    UserProjectorError,
 };
 pub use query::{
     OrganizationInvitationPrivateListQuery, OrganizationInvitationPrivateListQueryHandler,

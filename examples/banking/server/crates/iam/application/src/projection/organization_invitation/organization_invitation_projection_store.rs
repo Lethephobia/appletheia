@@ -1,5 +1,4 @@
-use super::OrganizationInvitationProjectionStoreError;
-use crate::read_model::OrganizationInvitationReadModel;
+use super::{OrganizationInvitationInsertion, OrganizationInvitationProjectionStoreError};
 use appletheia::application::unit_of_work::UnitOfWork;
 use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{
@@ -14,7 +13,7 @@ pub trait OrganizationInvitationProjectionStore: Send + Sync {
     async fn insert_organization_invitation(
         &self,
         uow: &mut Self::Uow,
-        invitation: &OrganizationInvitationReadModel,
+        insertion: OrganizationInvitationInsertion,
     ) -> Result<(), OrganizationInvitationProjectionStoreError>;
 
     async fn update_issuance(
@@ -26,10 +25,11 @@ pub trait OrganizationInvitationProjectionStore: Send + Sync {
         expires_at: OrganizationInvitationExpiresAt,
     ) -> Result<(), OrganizationInvitationProjectionStoreError>;
 
-    async fn set_status(
+    async fn resolve(
         &self,
         uow: &mut Self::Uow,
         organization_invitation_id: OrganizationInvitationId,
         status: OrganizationInvitationStatus,
+        resolved_at: EventOccurredAt,
     ) -> Result<(), OrganizationInvitationProjectionStoreError>;
 }

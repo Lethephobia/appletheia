@@ -1,8 +1,10 @@
+pub mod organization_insertion;
 pub mod organization_projection_store;
 pub mod organization_projection_store_error;
 pub mod organization_projector;
 pub mod organization_projector_error;
 
+pub use organization_insertion::OrganizationInsertion;
 pub use organization_projection_store::OrganizationProjectionStore;
 pub use organization_projection_store_error::OrganizationProjectionStoreError;
 pub use organization_projector::OrganizationProjector;

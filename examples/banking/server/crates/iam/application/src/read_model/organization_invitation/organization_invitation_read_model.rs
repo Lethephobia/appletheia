@@ -19,6 +19,7 @@ pub struct OrganizationInvitationReadModel {
     pub created_at: EventOccurredAt,
     pub issued_at: EventOccurredAt,
     pub expires_at: OrganizationInvitationExpiresAt,
+    pub resolved_at: Option<EventOccurredAt>,
     pub organization_id: OrganizationId,
     pub invitee_id: UserId,
     pub issuer: OrganizationInvitationIssuer,
@@ -87,6 +88,9 @@ impl ReadModel for OrganizationInvitationReadModel {
             OrganizationInvitationReadModelAttributeKey::ExpiresAt => {
                 OrganizationInvitationReadModelAttributeValue::ExpiresAt(self.expires_at)
             }
+            OrganizationInvitationReadModelAttributeKey::ResolvedAt => {
+                OrganizationInvitationReadModelAttributeValue::ResolvedAt(self.resolved_at)
+            }
         }
     }
 
@@ -130,6 +134,7 @@ mod tests {
             created_at: Timestamp::UNIX_EPOCH.into(),
             issued_at: (Timestamp::UNIX_EPOCH + SignedDuration::from_hours(1)).into(),
             expires_at: (Timestamp::UNIX_EPOCH + SignedDuration::from_hours(2)).into(),
+            resolved_at: None,
             organization_id: OrganizationId::new(),
             invitee_id: UserId::new(),
             issuer,
@@ -173,7 +178,8 @@ mod tests {
                         "status": "pending",
                         "created_at": "1970-01-01T00:00:00Z",
                         "issued_at": "1970-01-01T01:00:00Z",
-                        "expires_at": "1970-01-01T02:00:00Z"
+                        "expires_at": "1970-01-01T02:00:00Z",
+                        "resolved_at": null
                     },
                     "relationships": relationships
                 })

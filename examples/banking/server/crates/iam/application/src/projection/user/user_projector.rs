@@ -1,4 +1,4 @@
-use super::{UserProjectionStore, UserProjectorError};
+use super::{UserInsertion, UserProjectionStore, UserProjectorError};
 use crate::read_model::{UserIdentityReadModelId, UserReadModel};
 use appletheia::application::{
     event::{EventEnvelope, EventSelector},
@@ -55,7 +55,14 @@ where
         match event.payload() {
             UserEventPayload::Created => {
                 self.user_projection_store
-                    .insert_user(uow, user_id, UserStatus::Active, event.occurred_at())
+                    .insert_user(
+                        uow,
+                        UserInsertion {
+                            id: user_id,
+                            status: UserStatus::Active,
+                            created_at: event.occurred_at(),
+                        },
+                    )
                     .await?;
             }
             UserEventPayload::IdentityLinked {
@@ -113,8 +120,9 @@ mod tests {
 
     use super::*;
     use crate::{
-        UserIdentityProjectionStore, UserIdentityProjectionStoreError, UserIdentityProjector,
-        UserIdentityReadModel, UserIdentityReadModelId, UserProjectionStoreError,
+        UserIdentityInsertion, UserIdentityProjectionStore, UserIdentityProjectionStoreError,
+        UserIdentityProjector, UserIdentityReadModel, UserIdentityReadModelId,
+        UserProjectionStoreError,
     };
     use appletheia::{
         application::{
@@ -161,16 +169,16 @@ mod tests {
         async fn insert_user(
             &self,
             uow: &mut Transaction,
-            id: UserId,
-            status: UserStatus,
-            created_at: EventOccurredAt,
+            insertion: UserInsertion,
         ) -> Result<(), UserProjectionStoreError> {
             if uow.fail {
                 return Err(UserProjectionStoreError::NotFound);
             }
-            uow.statuses.insert(id, status);
-            uow.writes
-                .push(("create", serde_json::json!((id, created_at))));
+            uow.statuses.insert(insertion.id, insertion.status);
+            uow.writes.push((
+                "create",
+                serde_json::json!((insertion.id, insertion.created_at)),
+            ));
             Ok(())
         }
 
@@ -252,18 +260,16 @@ mod tests {
         async fn insert_identity(
             &self,
             uow: &mut Transaction,
-            user_id: UserId,
-            id: UserIdentityReadModelId,
-            provider: &UserIdentityProvider,
-            subject: &UserIdentitySubject,
-            email: &Option<Email>,
+            insertion: UserIdentityInsertion,
         ) -> Result<(), UserIdentityProjectionStoreError> {
             uow.identity_ids
-                .entry(user_id)
+                .entry(insertion.user_id)
                 .or_default()
-                .push(ReadModelId::from(id.value()));
-            uow.writes
-                .push(("identity", serde_json::json!([provider, subject, email])));
+                .push(ReadModelId::from(insertion.id.value()));
+            uow.writes.push((
+                "identity",
+                serde_json::json!([insertion.provider, insertion.subject, insertion.email]),
+            ));
             Ok(())
         }
 

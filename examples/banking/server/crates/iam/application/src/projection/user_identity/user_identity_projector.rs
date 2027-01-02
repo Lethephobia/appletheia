@@ -1,4 +1,4 @@
-use super::{UserIdentityProjectionStore, UserIdentityProjectorError};
+use super::{UserIdentityInsertion, UserIdentityProjectionStore, UserIdentityProjectorError};
 use crate::read_model::{UserIdentityReadModel, UserIdentityReadModelId, UserReadModel};
 use appletheia::application::{
     event::{EventEnvelope, EventSelector},
@@ -53,7 +53,16 @@ where
             } => {
                 let id = UserIdentityReadModelId::new(user_id, provider, subject)?;
                 self.user_identity_projection_store
-                    .insert_identity(uow, user_id, id, provider, subject, email)
+                    .insert_identity(
+                        uow,
+                        UserIdentityInsertion {
+                            id,
+                            user_id,
+                            provider: provider.clone(),
+                            subject: subject.clone(),
+                            email: email.clone(),
+                        },
+                    )
                     .await?;
                 Ok(vec![
                     ReadModelRef::new::<UserIdentityReadModel>(id).into(),

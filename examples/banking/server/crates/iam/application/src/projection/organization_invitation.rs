@@ -1,8 +1,10 @@
+pub mod organization_invitation_insertion;
 pub mod organization_invitation_projection_store;
 pub mod organization_invitation_projection_store_error;
 pub mod organization_invitation_projector;
 pub mod organization_invitation_projector_error;
 
+pub use organization_invitation_insertion::OrganizationInvitationInsertion;
 pub use organization_invitation_projection_store::OrganizationInvitationProjectionStore;
 pub use organization_invitation_projection_store_error::OrganizationInvitationProjectionStoreError;
 pub use organization_invitation_projector::OrganizationInvitationProjector;

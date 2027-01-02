@@ -151,12 +151,12 @@ mod tests {
     };
     use appletheia::infrastructure::postgresql::PgUnitOfWorkFactory;
     use banking_iam_application::{
-        OrganizationListSortKey, OrganizationMemberRelation, OrganizationPrivateQuery,
-        OrganizationPrivateQueryHandler, OrganizationPrivateQueryHandlerError,
-        OrganizationProjectionStore, OrganizationPublicListQuery,
-        OrganizationPublicListQueryHandler, OrganizationPublicQuery,
+        OrganizationInsertion, OrganizationListSortKey, OrganizationMemberRelation,
+        OrganizationPrivateQuery, OrganizationPrivateQueryHandler,
+        OrganizationPrivateQueryHandlerError, OrganizationProjectionStore,
+        OrganizationPublicListQuery, OrganizationPublicListQueryHandler, OrganizationPublicQuery,
         OrganizationPublicQueryHandler, OrganizationPublicQueryHandlerError,
-        OrganizationReadModelFilter, UserProjectionStore, UserReadModel,
+        OrganizationReadModelFilter, UserInsertion, UserProjectionStore, UserReadModel,
     };
     use banking_iam_domain::{
         Organization, OrganizationDisplayName, OrganizationHandle, OrganizationId,
@@ -189,11 +189,14 @@ mod tests {
         PgOrganizationProjectionStore
             .insert_organization(
                 uow,
-                id,
-                Timestamp::new(timestamp, 0).unwrap().into(),
-                OrganizationOwner::User(owner_id),
-                &OrganizationHandle::try_from(handle).unwrap(),
-                &OrganizationDisplayName::try_from("Acme").unwrap(),
+                OrganizationInsertion {
+                    id,
+                    status: OrganizationStatus::Active,
+                    created_at: Timestamp::new(timestamp, 0).unwrap().into(),
+                    owner: OrganizationOwner::User(owner_id),
+                    handle: OrganizationHandle::try_from(handle).unwrap(),
+                    display_name: OrganizationDisplayName::try_from("Acme").unwrap(),
+                },
             )
             .await
             .unwrap();
@@ -274,9 +277,11 @@ mod tests {
         PgUserProjectionStore
             .insert_user(
                 &mut uow,
-                owner_id,
-                UserStatus::Active,
-                Timestamp::UNIX_EPOCH.into(),
+                UserInsertion {
+                    id: owner_id,
+                    status: UserStatus::Active,
+                    created_at: Timestamp::UNIX_EPOCH.into(),
+                },
             )
             .await
             .unwrap();

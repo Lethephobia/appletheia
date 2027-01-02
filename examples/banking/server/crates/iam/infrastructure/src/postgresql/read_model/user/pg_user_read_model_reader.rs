@@ -136,8 +136,8 @@ mod tests {
     use appletheia::domain::EventOccurredAt;
     use appletheia::infrastructure::postgresql::PgUnitOfWorkFactory;
     use banking_iam_application::{
-        UserListSortKey, UserProjectionStore, UserPublicListQuery, UserPublicListQueryHandler,
-        UserReadModelFilter,
+        UserInsertion, UserListSortKey, UserProjectionStore, UserPublicListQuery,
+        UserPublicListQueryHandler, UserReadModelFilter,
     };
     use banking_iam_domain::{UserId, UserStatus, Username};
     use jiff::Timestamp;
@@ -158,7 +158,14 @@ mod tests {
         let id = UserId::new();
         let created_at = EventOccurredAt::from(Timestamp::new(946_684_800, 123_456_000).unwrap());
         PgUserProjectionStore
-            .insert_user(&mut uow, id, UserStatus::Active, created_at)
+            .insert_user(
+                &mut uow,
+                UserInsertion {
+                    id,
+                    status: UserStatus::Active,
+                    created_at,
+                },
+            )
             .await
             .unwrap();
         let username = Username::try_from("alice").unwrap();

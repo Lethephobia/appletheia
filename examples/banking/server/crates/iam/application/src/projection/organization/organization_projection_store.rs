@@ -1,6 +1,5 @@
-use super::OrganizationProjectionStoreError;
+use super::{OrganizationInsertion, OrganizationProjectionStoreError};
 use appletheia::application::unit_of_work::UnitOfWork;
-use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{
     OrganizationDescription, OrganizationDisplayName, OrganizationHandle, OrganizationId,
     OrganizationOwner, OrganizationPictureRef, OrganizationStatus, OrganizationWebsiteUrl,
@@ -13,11 +12,7 @@ pub trait OrganizationProjectionStore: Send + Sync {
     async fn insert_organization(
         &self,
         uow: &mut Self::Uow,
-        organization_id: OrganizationId,
-        created_at: EventOccurredAt,
-        owner: OrganizationOwner,
-        handle: &OrganizationHandle,
-        display_name: &OrganizationDisplayName,
+        insertion: OrganizationInsertion,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
     async fn set_owner(

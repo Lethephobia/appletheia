@@ -1,4 +1,4 @@
-use super::{OrganizationProjectionStore, OrganizationProjectorError};
+use super::{OrganizationInsertion, OrganizationProjectionStore, OrganizationProjectorError};
 use crate::read_model::OrganizationReadModel;
 use appletheia::application::{
     event::{EventEnvelope, EventSelector},
@@ -60,11 +60,14 @@ where
                 self.organization_projection_store
                     .insert_organization(
                         uow,
-                        organization_id,
-                        event.occurred_at(),
-                        *owner,
-                        handle,
-                        display_name,
+                        OrganizationInsertion {
+                            id: organization_id,
+                            status: OrganizationStatus::Active,
+                            created_at: event.occurred_at(),
+                            owner: *owner,
+                            handle: handle.clone(),
+                            display_name: display_name.clone(),
+                        },
                     )
                     .await?;
             }

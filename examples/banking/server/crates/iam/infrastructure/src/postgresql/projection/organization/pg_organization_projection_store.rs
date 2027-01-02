@@ -1,8 +1,7 @@
-use appletheia::{
-    domain::{AggregateId, EventOccurredAt},
-    infrastructure::postgresql::PgUnitOfWork,
+use appletheia::{domain::AggregateId, infrastructure::postgresql::PgUnitOfWork};
+use banking_iam_application::{
+    OrganizationInsertion, OrganizationProjectionStore, OrganizationProjectionStoreError,
 };
-use banking_iam_application::{OrganizationProjectionStore, OrganizationProjectionStoreError};
 use banking_iam_domain::{
     OrganizationDescription, OrganizationDisplayName, OrganizationHandle, OrganizationId,
     OrganizationOwner, OrganizationPictureRef, OrganizationStatus, OrganizationWebsiteUrl,
@@ -26,23 +25,19 @@ impl OrganizationProjectionStore for PgOrganizationProjectionStore {
     async fn insert_organization(
         &self,
         uow: &mut Self::Uow,
-        organization_id: OrganizationId,
-        created_at: EventOccurredAt,
-        owner: OrganizationOwner,
-        handle: &OrganizationHandle,
-        display_name: &OrganizationDisplayName,
+        insertion: OrganizationInsertion,
     ) -> Result<(), OrganizationProjectionStoreError> {
-        let OrganizationOwner::User(owner_user_id) = owner;
+        let OrganizationOwner::User(owner_user_id) = insertion.owner;
         sqlx::query(
             "INSERT INTO organizations (id, status, created_at, owner_user_id, handle, display_name)
              VALUES ($1, $2, $3, $4, $5, $6)",
         )
-        .bind(organization_id.value())
-        .bind(Self::status_value(OrganizationStatus::Active))
-        .bind(created_at.value().to_sqlx())
+        .bind(insertion.id.value())
+        .bind(Self::status_value(insertion.status))
+        .bind(insertion.created_at.value().to_sqlx())
         .bind(owner_user_id.value())
-        .bind(handle.value())
-        .bind(display_name.value())
+        .bind(insertion.handle.value())
+        .bind(insertion.display_name.value())
         .execute(&mut **uow.transaction_mut())
         .await
         .map_err(|source| OrganizationProjectionStoreError::Persistence(Box::new(source)))?;

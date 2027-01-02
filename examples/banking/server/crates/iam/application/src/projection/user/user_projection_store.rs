@@ -1,7 +1,6 @@
-use super::UserProjectionStoreError;
+use super::{UserInsertion, UserProjectionStoreError};
 use crate::read_model::UserIdentityReadModelId;
 use appletheia::application::unit_of_work::UnitOfWork;
-use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{UserBio, UserDisplayName, UserId, UserPictureRef, UserStatus, Username};
 
 #[allow(async_fn_in_trait)]
@@ -11,9 +10,7 @@ pub trait UserProjectionStore: Send + Sync {
     async fn insert_user(
         &self,
         uow: &mut Self::Uow,
-        user_id: UserId,
-        status: UserStatus,
-        created_at: EventOccurredAt,
+        insertion: UserInsertion,
     ) -> Result<(), UserProjectionStoreError>;
 
     async fn add_identity(
