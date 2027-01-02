@@ -57,7 +57,7 @@ impl UserProjectionStore for PgUserProjectionStore {
         Ok(())
     }
 
-    async fn set_status(
+    async fn update_status(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
@@ -75,7 +75,7 @@ impl UserProjectionStore for PgUserProjectionStore {
         Ok(())
     }
 
-    async fn set_username(
+    async fn update_username(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
@@ -93,7 +93,7 @@ impl UserProjectionStore for PgUserProjectionStore {
         Ok(())
     }
 
-    async fn set_display_name(
+    async fn update_display_name(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
@@ -111,7 +111,7 @@ impl UserProjectionStore for PgUserProjectionStore {
         Ok(())
     }
 
-    async fn set_bio(
+    async fn update_bio(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
@@ -129,7 +129,7 @@ impl UserProjectionStore for PgUserProjectionStore {
         Ok(())
     }
 
-    async fn set_picture(
+    async fn update_picture(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,

@@ -277,7 +277,7 @@ mod tests {
         }
 
         PgOrganizationMembershipProjectionStore
-            .set_status(&mut uow, id, OrganizationMembershipStatus::Deleted)
+            .update_status(&mut uow, id, OrganizationMembershipStatus::Deleted)
             .await
             .unwrap();
         assert!(matches!(
@@ -466,11 +466,11 @@ mod tests {
         }
 
         PgUserProjectionStore
-            .set_status(&mut uow, other_user, UserStatus::Deleted)
+            .update_status(&mut uow, other_user, UserStatus::Deleted)
             .await
             .unwrap();
         PgOrganizationProjectionStore
-            .set_status(&mut uow, other_organization, OrganizationStatus::Deleted)
+            .update_status(&mut uow, other_organization, OrganizationStatus::Deleted)
             .await
             .unwrap();
         let remaining_users = handler
@@ -506,7 +506,7 @@ mod tests {
             insert_membership(&mut uow, id, organization, UserId::new(), timestamp).await;
         }
         PgOrganizationMembershipProjectionStore
-            .set_status(&mut uow, c, OrganizationMembershipStatus::Deleted)
+            .update_status(&mut uow, c, OrganizationMembershipStatus::Deleted)
             .await
             .unwrap();
         let handler = OrganizationMembershipPrivateListQueryHandler::new(

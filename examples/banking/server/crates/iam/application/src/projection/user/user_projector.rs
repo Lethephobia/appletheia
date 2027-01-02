@@ -75,37 +75,37 @@ where
             }
             UserEventPayload::UsernameSet { username } => {
                 self.user_projection_store
-                    .set_username(uow, user_id, username)
+                    .update_username(uow, user_id, username)
                     .await?;
             }
             UserEventPayload::DisplayNameSet { display_name } => {
                 self.user_projection_store
-                    .set_display_name(uow, user_id, display_name)
+                    .update_display_name(uow, user_id, display_name)
                     .await?;
             }
             UserEventPayload::BioSet { bio } => {
                 self.user_projection_store
-                    .set_bio(uow, user_id, bio)
+                    .update_bio(uow, user_id, bio)
                     .await?;
             }
             UserEventPayload::PictureSet { picture, .. } => {
                 self.user_projection_store
-                    .set_picture(uow, user_id, picture)
+                    .update_picture(uow, user_id, picture)
                     .await?;
             }
             UserEventPayload::Activated => {
                 self.user_projection_store
-                    .set_status(uow, user_id, UserStatus::Active)
+                    .update_status(uow, user_id, UserStatus::Active)
                     .await?;
             }
             UserEventPayload::Deactivated => {
                 self.user_projection_store
-                    .set_status(uow, user_id, UserStatus::Inactive)
+                    .update_status(uow, user_id, UserStatus::Inactive)
                     .await?;
             }
             UserEventPayload::Deleted => {
                 self.user_projection_store
-                    .set_status(uow, user_id, UserStatus::Deleted)
+                    .update_status(uow, user_id, UserStatus::Deleted)
                     .await?;
             }
             _ => return Ok(Vec::new()),
@@ -195,7 +195,7 @@ mod tests {
             Ok(())
         }
 
-        async fn set_status(
+        async fn update_status(
             &self,
             uow: &mut Transaction,
             user_id: UserId,
@@ -209,7 +209,7 @@ mod tests {
             Ok(())
         }
 
-        async fn set_username(
+        async fn update_username(
             &self,
             uow: &mut Transaction,
             _: UserId,
@@ -220,7 +220,7 @@ mod tests {
             Ok(())
         }
 
-        async fn set_display_name(
+        async fn update_display_name(
             &self,
             uow: &mut Transaction,
             _: UserId,
@@ -231,7 +231,7 @@ mod tests {
             Ok(())
         }
 
-        async fn set_bio(
+        async fn update_bio(
             &self,
             uow: &mut Transaction,
             _: UserId,
@@ -242,7 +242,7 @@ mod tests {
             Ok(())
         }
 
-        async fn set_picture(
+        async fn update_picture(
             &self,
             uow: &mut Transaction,
             _: UserId,
@@ -273,7 +273,7 @@ mod tests {
             Ok(())
         }
 
-        async fn set_identity_email(
+        async fn update_identity_email(
             &self,
             uow: &mut Transaction,
             _: UserIdentityReadModelId,

@@ -15,49 +15,49 @@ pub trait OrganizationProjectionStore: Send + Sync {
         insertion: OrganizationInsertion,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_owner(
+    async fn update_owner(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,
         owner: OrganizationOwner,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_handle(
+    async fn update_handle(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,
         handle: &OrganizationHandle,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_display_name(
+    async fn update_display_name(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,
         display_name: &OrganizationDisplayName,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_description(
+    async fn update_description(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,
         description: &Option<OrganizationDescription>,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_website_url(
+    async fn update_website_url(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,
         website_url: &Option<OrganizationWebsiteUrl>,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_picture(
+    async fn update_picture(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,
         picture: &Option<OrganizationPictureRef>,
     ) -> Result<(), OrganizationProjectionStoreError>;
 
-    async fn set_status(
+    async fn update_status(
         &self,
         uow: &mut Self::Uow,
         organization_id: OrganizationId,

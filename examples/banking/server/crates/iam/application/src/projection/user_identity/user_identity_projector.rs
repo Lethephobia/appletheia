@@ -76,7 +76,7 @@ where
             } => {
                 let id = UserIdentityReadModelId::new(user_id, provider, subject)?;
                 self.user_identity_projection_store
-                    .set_identity_email(uow, id, email)
+                    .update_identity_email(uow, id, email)
                     .await?;
                 Ok(vec![ReadModelRef::new::<UserIdentityReadModel>(id).into()])
             }

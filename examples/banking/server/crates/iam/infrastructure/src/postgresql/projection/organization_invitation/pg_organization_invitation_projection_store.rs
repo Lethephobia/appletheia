@@ -63,7 +63,7 @@ impl OrganizationInvitationProjectionStore for PgOrganizationInvitationProjectio
         Ok(())
     }
 
-    async fn update_issuance(
+    async fn update_issuer_and_issued_at_and_expires_at(
         &self,
         uow: &mut Self::Uow,
         organization_invitation_id: OrganizationInvitationId,
@@ -91,7 +91,7 @@ impl OrganizationInvitationProjectionStore for PgOrganizationInvitationProjectio
         Ok(())
     }
 
-    async fn resolve(
+    async fn update_status_and_resolved_at(
         &self,
         uow: &mut Self::Uow,
         organization_invitation_id: OrganizationInvitationId,

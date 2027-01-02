@@ -40,7 +40,7 @@ impl OrganizationMembershipProjectionStore for PgOrganizationMembershipProjectio
         Ok(())
     }
 
-    async fn set_status(
+    async fn update_status(
         &self,
         uow: &mut Self::Uow,
         organization_membership_id: OrganizationMembershipId,

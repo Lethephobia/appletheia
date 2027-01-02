@@ -212,7 +212,7 @@ mod tests {
         let object_name = OrganizationPictureObjectName::new(id);
         let picture_url = format!("https://example.com/images/{object_name}");
         PgOrganizationProjectionStore
-            .set_picture(
+            .update_picture(
                 &mut uow,
                 id,
                 &Some(OrganizationPictureRef::object_name(object_name)),
@@ -307,7 +307,7 @@ mod tests {
         assert!(value["included"][0].get("relationships").is_none());
 
         PgOrganizationProjectionStore
-            .set_status(&mut uow, id, OrganizationStatus::Deleted)
+            .update_status(&mut uow, id, OrganizationStatus::Deleted)
             .await
             .unwrap();
         assert!(matches!(
@@ -345,12 +345,12 @@ mod tests {
         assert!(error.is_retryable());
 
         PgOrganizationProjectionStore
-            .set_status(&mut uow, old, OrganizationStatus::Deleted)
+            .update_status(&mut uow, old, OrganizationStatus::Deleted)
             .await
             .unwrap();
         let picture = OrganizationPictureUrl::try_from("https://cdn.example.com/acme.png").unwrap();
         PgOrganizationProjectionStore
-            .set_picture(
+            .update_picture(
                 &mut uow,
                 new,
                 &Some(OrganizationPictureRef::external_url(picture.clone())),
@@ -383,7 +383,7 @@ mod tests {
             insert_organization(&mut uow, id, owner, handle, timestamp).await;
         }
         PgOrganizationProjectionStore
-            .set_status(&mut uow, c, OrganizationStatus::Deleted)
+            .update_status(&mut uow, c, OrganizationStatus::Deleted)
             .await
             .unwrap();
         let handler = OrganizationPublicListQueryHandler::new(reader());

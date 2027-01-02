@@ -84,3 +84,21 @@ CREATE INDEX organization_invitations_invitee_id_issued_at_id_idx
     ON organization_invitations (invitee_id, issued_at, id);
 CREATE INDEX organization_invitations_invitee_id_expires_at_id_idx
     ON organization_invitations (invitee_id, expires_at, id);
+
+CREATE TABLE organization_join_requests (
+    id UUID PRIMARY KEY,
+    status TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    resolved_at TIMESTAMPTZ,
+    organization_id UUID NOT NULL,
+    requester_id UUID NOT NULL
+);
+
+CREATE INDEX organization_join_requests_organization_id_id_idx
+    ON organization_join_requests (organization_id, id);
+CREATE INDEX organization_join_requests_organization_id_created_at_id_idx
+    ON organization_join_requests (organization_id, created_at, id);
+CREATE INDEX organization_join_requests_requester_id_id_idx
+    ON organization_join_requests (requester_id, id);
+CREATE INDEX organization_join_requests_requester_id_created_at_id_idx
+    ON organization_join_requests (requester_id, created_at, id);

@@ -307,7 +307,7 @@ mod tests {
         let issued_at = Timestamp::from_second(11).unwrap().into();
         let expires_at = Timestamp::from_second(20).unwrap().into();
         PgOrganizationInvitationProjectionStore
-            .update_issuance(
+            .update_issuer_and_issued_at_and_expires_at(
                 &mut uow,
                 id,
                 OrganizationInvitationIssuer::System,
@@ -330,7 +330,7 @@ mod tests {
         assert_eq!(model.issuer, OrganizationInvitationIssuer::System);
 
         PgOrganizationInvitationProjectionStore
-            .resolve(
+            .update_status_and_resolved_at(
                 &mut uow,
                 id,
                 OrganizationInvitationStatus::Canceled,
@@ -373,7 +373,7 @@ mod tests {
             .await
             .unwrap();
         PgOrganizationInvitationProjectionStore
-            .resolve(
+            .update_status_and_resolved_at(
                 &mut uow,
                 canceled_id,
                 OrganizationInvitationStatus::Canceled,
@@ -482,7 +482,7 @@ mod tests {
             .unwrap();
         assert!(empty.data.is_empty() && empty.included.is_empty());
         PgUserProjectionStore
-            .set_status(&mut uow, issuer_id, UserStatus::Deleted)
+            .update_status(&mut uow, issuer_id, UserStatus::Deleted)
             .await
             .unwrap();
         let history = handler
@@ -540,7 +540,7 @@ mod tests {
                 .unwrap();
         }
         PgOrganizationInvitationProjectionStore
-            .resolve(
+            .update_status_and_resolved_at(
                 &mut uow,
                 c,
                 OrganizationInvitationStatus::Accepted,

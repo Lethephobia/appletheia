@@ -73,37 +73,37 @@ where
             }
             OrganizationEventPayload::OwnershipTransferred { owner, .. } => {
                 self.organization_projection_store
-                    .set_owner(uow, organization_id, *owner)
+                    .update_owner(uow, organization_id, *owner)
                     .await?;
             }
             OrganizationEventPayload::HandleChanged { handle } => {
                 self.organization_projection_store
-                    .set_handle(uow, organization_id, handle)
+                    .update_handle(uow, organization_id, handle)
                     .await?;
             }
             OrganizationEventPayload::DisplayNameChanged { display_name } => {
                 self.organization_projection_store
-                    .set_display_name(uow, organization_id, display_name)
+                    .update_display_name(uow, organization_id, display_name)
                     .await?;
             }
             OrganizationEventPayload::DescriptionSet { description } => {
                 self.organization_projection_store
-                    .set_description(uow, organization_id, description)
+                    .update_description(uow, organization_id, description)
                     .await?;
             }
             OrganizationEventPayload::WebsiteUrlSet { website_url } => {
                 self.organization_projection_store
-                    .set_website_url(uow, organization_id, website_url)
+                    .update_website_url(uow, organization_id, website_url)
                     .await?;
             }
             OrganizationEventPayload::PictureSet { picture, .. } => {
                 self.organization_projection_store
-                    .set_picture(uow, organization_id, picture)
+                    .update_picture(uow, organization_id, picture)
                     .await?;
             }
             OrganizationEventPayload::Deleted => {
                 self.organization_projection_store
-                    .set_status(uow, organization_id, OrganizationStatus::Deleted)
+                    .update_status(uow, organization_id, OrganizationStatus::Deleted)
                     .await?;
             }
         }

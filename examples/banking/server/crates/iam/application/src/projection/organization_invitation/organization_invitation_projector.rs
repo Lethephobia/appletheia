@@ -80,7 +80,7 @@ where
                 issuer, expires_at, ..
             } => {
                 self.organization_invitation_projection_store
-                    .update_issuance(
+                    .update_issuer_and_issued_at_and_expires_at(
                         uow,
                         organization_invitation_id,
                         *issuer,
@@ -91,7 +91,7 @@ where
             }
             OrganizationInvitationEventPayload::Accepted { .. } => {
                 self.organization_invitation_projection_store
-                    .resolve(
+                    .update_status_and_resolved_at(
                         uow,
                         organization_invitation_id,
                         OrganizationInvitationStatus::Accepted,
@@ -101,7 +101,7 @@ where
             }
             OrganizationInvitationEventPayload::Declined { .. } => {
                 self.organization_invitation_projection_store
-                    .resolve(
+                    .update_status_and_resolved_at(
                         uow,
                         organization_invitation_id,
                         OrganizationInvitationStatus::Declined,
@@ -111,7 +111,7 @@ where
             }
             OrganizationInvitationEventPayload::Canceled { .. } => {
                 self.organization_invitation_projection_store
-                    .resolve(
+                    .update_status_and_resolved_at(
                         uow,
                         organization_invitation_id,
                         OrganizationInvitationStatus::Canceled,

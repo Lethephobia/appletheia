@@ -70,7 +70,7 @@ where
             }
             OrganizationMembershipEventPayload::Deleted { .. } => {
                 self.organization_membership_projection_store
-                    .set_status(
+                    .update_status(
                         uow,
                         organization_membership_id,
                         OrganizationMembershipStatus::Deleted,

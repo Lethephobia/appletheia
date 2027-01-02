@@ -170,7 +170,7 @@ mod tests {
             .unwrap();
         let username = Username::try_from("alice").unwrap();
         PgUserProjectionStore
-            .set_username(&mut uow, id, &username)
+            .update_username(&mut uow, id, &username)
             .await
             .unwrap();
 

@@ -20,35 +20,35 @@ pub trait UserProjectionStore: Send + Sync {
         identity_id: UserIdentityReadModelId,
     ) -> Result<(), UserProjectionStoreError>;
 
-    async fn set_status(
+    async fn update_status(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
         status: UserStatus,
     ) -> Result<(), UserProjectionStoreError>;
 
-    async fn set_username(
+    async fn update_username(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
         username: &Username,
     ) -> Result<(), UserProjectionStoreError>;
 
-    async fn set_display_name(
+    async fn update_display_name(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
         display_name: &UserDisplayName,
     ) -> Result<(), UserProjectionStoreError>;
 
-    async fn set_bio(
+    async fn update_bio(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,
         bio: &Option<UserBio>,
     ) -> Result<(), UserProjectionStoreError>;
 
-    async fn set_picture(
+    async fn update_picture(
         &self,
         uow: &mut Self::Uow,
         user_id: UserId,

@@ -30,7 +30,7 @@ impl UserIdentityProjectionStore for PgUserIdentityProjectionStore {
         Ok(())
     }
 
-    async fn set_identity_email(
+    async fn update_identity_email(
         &self,
         uow: &mut Self::Uow,
         id: UserIdentityReadModelId,

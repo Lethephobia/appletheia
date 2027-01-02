@@ -13,7 +13,7 @@ pub trait UserIdentityProjectionStore: Send + Sync {
         insertion: UserIdentityInsertion,
     ) -> Result<(), UserIdentityProjectionStoreError>;
 
-    async fn set_identity_email(
+    async fn update_identity_email(
         &self,
         uow: &mut Self::Uow,
         id: UserIdentityReadModelId,
