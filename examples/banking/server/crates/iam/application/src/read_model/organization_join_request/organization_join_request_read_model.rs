@@ -1,10 +1,11 @@
-use appletheia::application::read_model::{ReadModel, ReadModelType};
+use appletheia::application::read_model::{ReadModel, ReadModelType, ReadModelWindowSort};
 use appletheia::domain::EventOccurredAt;
 use banking_iam_domain::{
     OrganizationId, OrganizationJoinRequestId, OrganizationJoinRequestStatus, UserId,
 };
 
 use super::{
+    OrganizationJoinRequestListCursor, OrganizationJoinRequestListSortKey,
     OrganizationJoinRequestReadModelAttributeKey, OrganizationJoinRequestReadModelAttributeValue,
     OrganizationJoinRequestReadModelFilter, OrganizationJoinRequestReadModelRelationship,
     OrganizationJoinRequestReadModelRelationshipKey,
@@ -18,6 +19,27 @@ pub struct OrganizationJoinRequestReadModel {
     pub resolved_at: Option<EventOccurredAt>,
     pub organization_id: OrganizationId,
     pub requester_id: UserId,
+}
+
+impl OrganizationJoinRequestReadModel {
+    pub fn to_cursor(
+        &self,
+        sort: ReadModelWindowSort<OrganizationJoinRequestListSortKey>,
+    ) -> OrganizationJoinRequestListCursor {
+        match sort.key {
+            OrganizationJoinRequestListSortKey::Id => OrganizationJoinRequestListCursor::Id {
+                organization_join_request_id: self.id,
+                direction: sort.direction,
+            },
+            OrganizationJoinRequestListSortKey::CreatedAt => {
+                OrganizationJoinRequestListCursor::CreatedAt {
+                    created_at: self.created_at,
+                    organization_join_request_id: self.id,
+                    direction: sort.direction,
+                }
+            }
+        }
+    }
 }
 
 impl ReadModel for OrganizationJoinRequestReadModel {
